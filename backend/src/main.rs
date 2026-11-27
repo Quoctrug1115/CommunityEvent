@@ -2,7 +2,7 @@ mod handlers;
 mod middleware;
 mod models;
 mod utils;
-
+use crate::utils::mailer::Mailer;
 use axum::{
     extract::{Path, State},
     http::{HeaderValue, Method, StatusCode},
@@ -23,6 +23,7 @@ pub struct AppState {
     pub access_token_minutes: i64,
     pub refresh_token_days: i64,
     pub app_url: String,
+    pub mailer: Mailer,
 }
 
 // Ví dụ route có kiểm tra RBAC theo phạm vi Cộng đồng (event.create)
@@ -62,6 +63,7 @@ async fn main() {
         access_token_minutes: std::env::var("ACCESS_TOKEN_MINUTES").unwrap_or("15".into()).parse().unwrap_or(15),
         refresh_token_days: std::env::var("REFRESH_TOKEN_DAYS").unwrap_or("30".into()).parse().unwrap_or(30),
         app_url: std::env::var("APP_URL").unwrap_or("http://localhost:5173".into()),
+        mailer: Mailer::from_env(),
     };
 
     let cors = CorsLayer::new()

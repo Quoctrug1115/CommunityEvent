@@ -73,8 +73,16 @@ pub async fn register(State(state): State<AppState>, Json(req): Json<RegisterReq
 
     tx.commit().await.map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi lưu dữ liệu"))?;
 
-    // TODO: Gửi email thật qua SMTP/Resend. Ở môi trường dev, log link ra terminal:
-    println!("[DEV EMAIL VERIFY] {}/verify-email?token={}", state.app_url, raw_token);
+    let verify_url = format!("{}/verify-email?token={}", state.app_url, raw_token);
+    let mailer = state.mailer.clone();
+    let to_email = req.email.trim().to_string();
+    let full_name = req.full_name.trim().to_string();
+
+    tokio::spawn(async move {
+        if let Err(e) = mailer.send_verification_email(&to_email, &full_name, &verify_url).await {
+            eprintln!("[SMTP ERROR - VERIFY] Không thể gửi mail tới {}: {}", to_email, e);
+        }
+    });
 
     Ok((
         StatusCode::CREATED,
@@ -264,7 +272,15 @@ pub async fn forgot_password(State(state): State<AppState>, Json(req): Json<Forg
         .await
         .ok();
 
-        println!("[DEV PASSWORD RESET] {}/reset-password?token={}", state.app_url, raw_token);
+        let reset_url = format!("{}/reset-password?token={}", state.app_url, raw_token);
+        let mailer = state.mailer.clone();
+        let to_email = req.email.trim().to_string();
+
+        tokio::spawn(async move {
+            if let Err(e) = mailer.send_password_reset_email(&to_email, &reset_url).await {
+                eprintln!("[SMTP ERROR - RESET] Không thể gửi mail tới {}: {}", to_email, e);
+            }
+        });
     }
 
     Ok((
