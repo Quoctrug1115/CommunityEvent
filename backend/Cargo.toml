@@ -18,3 +18,4 @@ hex = "0.4"
 jsonwebtoken = "9"
 dotenvy = "0.15"
 tower-http = { version = "0.5", features = ["cors", "trace"] }
+watch = "0.2.3"
