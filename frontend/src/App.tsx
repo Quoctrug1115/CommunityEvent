@@ -16,6 +16,8 @@ import { EventDetailPage } from "./pages/EventDetailPage";
 import { CreateEventPage } from "./pages/manage/CreateEventPage";
 import { MyEventsPage } from "./pages/MyEventsPage";
 import { CheckinPage } from "./pages/manage/CheckinPage";
+import { AuditLogPage } from "./pages/manage/AuditLogPage";
+import { AnalyticsPage } from "./pages/manage/AnalyticsPage";
 
 // Placeholder tạm cho các module tiếp theo
 const PlaceholderPage: React.FC<{ title: string }> = ({ title }) => (
@@ -61,8 +63,8 @@ export default function App() {
             <Route path="manage/checkin" element={<CheckinPage />} />
             <Route path="manage/team" element={<TeamPermissionsPage />} />
             <Route path="manage/invitations" element={<InvitationsPage />} />
-            <Route path="manage/activity" element={<PlaceholderPage title="Nhật ký hoạt động (Audit Log)" />} />
-            <Route path="manage/analytics" element={<PlaceholderPage title="Thống kê & Báo cáo" />} />
+            <Route path="manage/activity" element={<AuditLogPage />} />
+            <Route path="manage/analytics" element={<AnalyticsPage />} />
             <Route path="manage/settings" element={<PlaceholderPage title="Cài đặt cộng đồng" />} />
           </Route>
 
