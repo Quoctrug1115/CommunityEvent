@@ -20,7 +20,7 @@ impl Mailer {
         let username = std::env::var("SMTP_USERNAME").expect("Thiếu SMTP_USERNAME trong .env");
         let password = std::env::var("SMTP_PASSWORD").expect("Thiếu SMTP_PASSWORD trong .env");
         let from = std::env::var("SMTP_FROM").unwrap_or_else(|_| username.clone());
-
+        println!("[SMTP CHECK] user='{}', pass_len={}", username, password.len());
         let creds = Credentials::new(username, password);
         let transport = AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&host)
             .expect("Không thể khởi tạo kết nối SMTP")
