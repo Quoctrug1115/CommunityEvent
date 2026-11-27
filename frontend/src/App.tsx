@@ -18,6 +18,7 @@ import { MyEventsPage } from "./pages/MyEventsPage";
 import { CheckinPage } from "./pages/manage/CheckinPage";
 import { AuditLogPage } from "./pages/manage/AuditLogPage";
 import { AnalyticsPage } from "./pages/manage/AnalyticsPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
 
 // Placeholder tạm cho các module tiếp theo
 const PlaceholderPage: React.FC<{ title: string }> = ({ title }) => (
@@ -54,7 +55,7 @@ export default function App() {
             <Route path="explore" element={<ExploreEventsPage />} />
             <Route path="my-events" element={<MyEventsPage />} />
             <Route path="events/:eventId" element={<EventDetailPage />} />
-            <Route path="notifications" element={<PlaceholderPage title="Trung tâm thông báo" />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="profile" element={<PlaceholderPage title="Hồ sơ & Cài đặt" />} />
 
             {/* Management Routes */}

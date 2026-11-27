@@ -100,6 +100,10 @@ async fn main() {
         .route("/api/events/:event_id/checkin", post(handlers::registration::scan_checkin))
         .route("/api/communities/:community_id/audit-logs", get(handlers::admin::list_audit_logs))
         .route("/api/communities/:community_id/analytics", get(handlers::admin::get_community_analytics))
+        .route("/api/notifications", get(handlers::notification::list_notifications))
+        .route("/api/notifications/read-all", patch(handlers::notification::mark_all_as_read))
+        .route("/api/notifications/:notification_id/read", patch(handlers::notification::mark_as_read))
+        .route("/api/notifications/preferences", get(handlers::notification::get_preferences).put(handlers::notification::update_preferences))
         .layer(cors)
         .with_state(state);
 
