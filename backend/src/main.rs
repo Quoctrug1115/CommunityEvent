@@ -1,3 +1,88 @@
-fn main() {
-    println!("Hello, world!");
+mod handlers;
+mod middleware;
+mod models;
+mod utils;
+
+use axum::{
+    extract::{Path, State},
+    http::{HeaderValue, Method, StatusCode},
+    routing::{get, post},
+    Json, Router,
+};
+use serde_json::{json, Value};
+use sqlx::postgres::PgPoolOptions;
+use tower_http::cors::{Any, CorsLayer};
+use uuid::Uuid;
+
+use crate::middleware::rbac::{check_permission, AuthUser};
+
+#[derive(Clone)]
+pub struct AppState {
+    pub db: sqlx::PgPool,
+    pub jwt_secret: String,
+    pub access_token_minutes: i64,
+    pub refresh_token_days: i64,
+    pub app_url: String,
+}
+
+// Ví dụ route có kiểm tra RBAC theo phạm vi Cộng đồng (event.create)
+async fn demo_create_event_guard(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    Path(community_id): Path<Uuid>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let allowed = check_permission(&state.db, &auth_user, "event.create", Some(community_id), None)
+        .await
+        .unwrap_or(false);
+
+    if !allowed {
+        return Err((
+            StatusCode::FORBIDDEN,
+            Json(json!({ "error": "access_denied", "message": "Bạn không có quyền tạo sự kiện trong cộng đồng này" })),
+        ));
+    }
+
+    Ok(Json(json!({ "message": "Hợp lệ: User có quyền event.create trong cộng đồng này" })))
+}
+
+#[tokio::main]
+async fn main() {
+    dotenvy::dotenv().ok();
+
+    let db_url = std::env::var("DATABASE_URL").expect("Thiếu DATABASE_URL trong .env");
+    let pool = PgPoolOptions::new()
+        .max_connections(10)
+        .connect(&db_url)
+        .await
+        .expect("Không thể kết nối PostgreSQL");
+
+    let state = AppState {
+        db: pool,
+        jwt_secret: std::env::var("JWT_SECRET").expect("Thiếu JWT_SECRET"),
+        access_token_minutes: std::env::var("ACCESS_TOKEN_MINUTES").unwrap_or("15".into()).parse().unwrap_or(15),
+        refresh_token_days: std::env::var("REFRESH_TOKEN_DAYS").unwrap_or("30".into()).parse().unwrap_or(30),
+        app_url: std::env::var("APP_URL").unwrap_or("http://localhost:5173".into()),
+    };
+
+    let cors = CorsLayer::new()
+        .allow_origin("http://localhost:5173".parse::<HeaderValue>().unwrap())
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::PATCH, Method::DELETE])
+        .allow_headers(Any);
+
+    let app = Router::new()
+        .route("/api/auth/register", post(handlers::auth::register))
+        .route("/api/auth/verify-email", post(handlers::auth::verify_email))
+        .route("/api/auth/login", post(handlers::auth::login))
+        .route("/api/auth/refresh", post(handlers::auth::refresh_token))
+        .route("/api/auth/forgot-password", post(handlers::auth::forgot_password))
+        .route("/api/auth/reset-password", post(handlers::auth::reset_password))
+        .route("/api/auth/logout", post(handlers::auth::logout))
+        .route("/api/auth/me", get(handlers::auth::me))
+        .route("/api/communities/:community_id/events/check-access", get(demo_create_event_guard))
+        .layer(cors)
+        .with_state(state);
+
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:8080").await.unwrap();
+    println!("EventHub Rust Backend đang chạy tại http://localhost:8080");
+    axum::serve(listener, app).await.unwrap();
 }
