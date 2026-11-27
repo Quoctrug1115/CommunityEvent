@@ -1,0 +1,20 @@
+# Dependencies & Build Frontend (React / Vite)
+node_modules/
+dist/
+build/
+.vite/
+
+# Build Backend (Rust / Cargo)
+target/
+**/*.rs.bk
+
+# Biến môi trường & Bảo mật
+.env
+.env.local
+.env.*.local
+
+# Hệ điều hành & Editor
+.DS_Store
+.vscode/
+.idea/
+*.log
