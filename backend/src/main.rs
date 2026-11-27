@@ -87,6 +87,12 @@ async fn main() {
         .route("/api/communities/:community_id/invitations/:invitation_id/revoke", patch(handlers::invitation::revoke_invitation))
         .route("/api/invitations/preview", get(handlers::invitation::preview_invitation))
         .route("/api/invitations/accept", post(handlers::invitation::accept_invitation))
+        .route("/api/categories", get(handlers::event::list_categories))
+        .route("/api/events", get(handlers::event::explore_events))
+        .route("/api/events/:event_id", get(handlers::event::get_event_detail))
+        .route("/api/events/:event_id/save", post(handlers::event::toggle_save_event))
+        .route("/api/events/:event_id/status", patch(handlers::event::update_event_status))
+        .route("/api/communities/:community_id/events", post(handlers::event::create_event))
         .layer(cors)
         .with_state(state);
 

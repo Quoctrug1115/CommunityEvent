@@ -12,6 +12,9 @@ import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
 import { TeamPermissionsPage } from "./pages/manage/TeamPermissionsPage";
 import { InvitationsPage } from "./pages/manage/InvitationsPage";
 import { AcceptInvitationPage } from "./pages/public/AcceptInvitationPage";
+import { ExploreEventsPage } from "./pages/ExploreEventsPage";
+import { EventDetailPage } from "./pages/EventDetailPage";
+import { CreateEventPage } from "./pages/manage/CreateEventPage";
 
 // Placeholder tạm cho các module tiếp theo
 const PlaceholderPage: React.FC<{ title: string }> = ({ title }) => (
@@ -45,14 +48,14 @@ export default function App() {
             }
           >
             <Route index element={<PlaceholderPage title="Trang chủ (Home Dashboard)" />} />
-            <Route path="explore" element={<PlaceholderPage title="Khám phá sự kiện" />} />
-            <Route path="my-events" element={<PlaceholderPage title="Sự kiện & Vé của tôi" />} />
+            <Route path="explore" element={<ExploreEventsPage />} />
+            <Route path="events/:eventId" element={<EventDetailPage />} />
             <Route path="notifications" element={<PlaceholderPage title="Trung tâm thông báo" />} />
             <Route path="profile" element={<PlaceholderPage title="Hồ sơ & Cài đặt" />} />
 
             {/* Management Routes */}
             <Route path="manage/dashboard" element={<PlaceholderPage title="Bảng điều khiển Tổ chức" />} />
-            <Route path="manage/events/create" element={<PlaceholderPage title="Tạo sự kiện mới" />} />
+            <Route path="manage/events/create" element={<CreateEventPage />} />
             <Route path="manage/checkin" element={<PlaceholderPage title="Quét QR Check-in" />} />
             <Route path="manage/team" element={<TeamPermissionsPage />} />
             <Route path="manage/invitations" element={<InvitationsPage />} />
