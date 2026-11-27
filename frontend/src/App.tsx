@@ -19,6 +19,10 @@ import { CheckinPage } from "./pages/manage/CheckinPage";
 import { AuditLogPage } from "./pages/manage/AuditLogPage";
 import { AnalyticsPage } from "./pages/manage/AnalyticsPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
+import { HomeDashboardPage } from "./pages/HomeDashboardPage";
+import { ProfileSettingsPage } from "./pages/ProfileSettingsPage";
+import { OrganizerDashboardPage } from "./pages/manage/OrganizerDashboardPage";
+import { CommunitySettingsPage } from "./pages/manage/CommunitySettingsPage";
 
 // Placeholder tạm cho các module tiếp theo
 const PlaceholderPage: React.FC<{ title: string }> = ({ title }) => (
@@ -51,22 +55,22 @@ export default function App() {
               </ProtectedRoute>
             }
           >
-            <Route index element={<PlaceholderPage title="Trang chủ (Home Dashboard)" />} />
+            <Route index element={<HomeDashboardPage />} />
             <Route path="explore" element={<ExploreEventsPage />} />
             <Route path="my-events" element={<MyEventsPage />} />
             <Route path="events/:eventId" element={<EventDetailPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
-            <Route path="profile" element={<PlaceholderPage title="Hồ sơ & Cài đặt" />} />
+            <Route path="profile" element={<ProfileSettingsPage />} />
 
             {/* Management Routes */}
-            <Route path="manage/dashboard" element={<PlaceholderPage title="Bảng điều khiển Tổ chức" />} />
+            <Route path="manage/dashboard" element={<OrganizerDashboardPage />} />
             <Route path="manage/events/create" element={<CreateEventPage />} />
             <Route path="manage/checkin" element={<CheckinPage />} />
             <Route path="manage/team" element={<TeamPermissionsPage />} />
             <Route path="manage/invitations" element={<InvitationsPage />} />
             <Route path="manage/activity" element={<AuditLogPage />} />
             <Route path="manage/analytics" element={<AnalyticsPage />} />
-            <Route path="manage/settings" element={<PlaceholderPage title="Cài đặt cộng đồng" />} />
+            <Route path="manage/settings" element={<CommunitySettingsPage />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
