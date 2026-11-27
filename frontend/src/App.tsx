@@ -9,6 +9,9 @@ import { RegisterPage } from "./pages/auth/RegisterPage";
 import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
+import { TeamPermissionsPage } from "./pages/manage/TeamPermissionsPage";
+import { InvitationsPage } from "./pages/manage/InvitationsPage";
+import { AcceptInvitationPage } from "./pages/public/AcceptInvitationPage";
 
 // Placeholder tạm cho các module tiếp theo
 const PlaceholderPage: React.FC<{ title: string }> = ({ title }) => (
@@ -30,6 +33,7 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/403" element={<PlaceholderPage title="403 — Không có quyền truy cập" />} />
+          <Route path="/invite" element={<AcceptInvitationPage />} />
 
           {/* Protected Website Layout */}
           <Route
@@ -50,8 +54,8 @@ export default function App() {
             <Route path="manage/dashboard" element={<PlaceholderPage title="Bảng điều khiển Tổ chức" />} />
             <Route path="manage/events/create" element={<PlaceholderPage title="Tạo sự kiện mới" />} />
             <Route path="manage/checkin" element={<PlaceholderPage title="Quét QR Check-in" />} />
-            <Route path="manage/team" element={<PlaceholderPage title="Quản lý Thành viên & Phân quyền" />} />
-            <Route path="manage/invitations" element={<PlaceholderPage title="Quản lý Lời mời" />} />
+            <Route path="manage/team" element={<TeamPermissionsPage />} />
+            <Route path="manage/invitations" element={<InvitationsPage />} />
             <Route path="manage/activity" element={<PlaceholderPage title="Nhật ký hoạt động (Audit Log)" />} />
             <Route path="manage/analytics" element={<PlaceholderPage title="Thống kê & Báo cáo" />} />
             <Route path="manage/settings" element={<PlaceholderPage title="Cài đặt cộng đồng" />} />
