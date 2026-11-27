@@ -6,7 +6,7 @@ mod utils;
 use axum::{
     extract::{Path, State},
     http::{HeaderValue, Method, StatusCode},
-    routing::{get, post},
+    routing::{get, post, patch},
     Json, Router,
 };
 use serde_json::{json, Value};
@@ -79,6 +79,14 @@ async fn main() {
         .route("/api/auth/logout", post(handlers::auth::logout))
         .route("/api/auth/me", get(handlers::auth::me))
         .route("/api/communities/:community_id/events/check-access", get(demo_create_event_guard))
+        .route("/api/communities/:community_id/members", get(handlers::team::list_members))
+        .route("/api/communities/:community_id/members/:membership_id/permissions", get(handlers::team::get_member_permissions).put(handlers::team::update_member_permissions))
+        .route("/api/communities/:community_id/members/:membership_id/role", patch(handlers::team::update_member_role))
+        .route("/api/communities/:community_id/members/:membership_id/status", patch(handlers::team::update_member_status))
+        .route("/api/communities/:community_id/invitations", get(handlers::invitation::list_invitations).post(handlers::invitation::create_invitation))
+        .route("/api/communities/:community_id/invitations/:invitation_id/revoke", patch(handlers::invitation::revoke_invitation))
+        .route("/api/invitations/preview", get(handlers::invitation::preview_invitation))
+        .route("/api/invitations/accept", post(handlers::invitation::accept_invitation))
         .layer(cors)
         .with_state(state);
 
