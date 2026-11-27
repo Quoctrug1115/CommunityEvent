@@ -98,6 +98,8 @@ async fn main() {
         .route("/api/me/events", get(handlers::registration::my_events))
         .route("/api/events/:event_id/checkin/stats", get(handlers::registration::checkin_stats))
         .route("/api/events/:event_id/checkin", post(handlers::registration::scan_checkin))
+        .route("/api/communities/:community_id/audit-logs", get(handlers::admin::list_audit_logs))
+        .route("/api/communities/:community_id/analytics", get(handlers::admin::get_community_analytics))
         .layer(cors)
         .with_state(state);
 
