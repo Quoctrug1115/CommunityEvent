@@ -1,0 +1,65 @@
+import React from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider } from "./context/AuthContext";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import { MainLayout } from "./layouts/MainLayout";
+
+import { LoginPage } from "./pages/auth/LoginPage";
+import { RegisterPage } from "./pages/auth/RegisterPage";
+import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
+import { ForgotPasswordPage } from "./pages/auth/ForgotPasswordPage";
+import { ResetPasswordPage } from "./pages/auth/ResetPasswordPage";
+
+// Placeholder tạm cho các module tiếp theo
+const PlaceholderPage: React.FC<{ title: string }> = ({ title }) => (
+  <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6">
+    <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
+    <p className="text-sm text-[#64748B] mt-1">Module đang được xây dựng.</p>
+  </div>
+);
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          {/* Public Auth Routes */}
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/403" element={<PlaceholderPage title="403 — Không có quyền truy cập" />} />
+
+          {/* Protected Website Layout */}
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <MainLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route index element={<PlaceholderPage title="Trang chủ (Home Dashboard)" />} />
+            <Route path="explore" element={<PlaceholderPage title="Khám phá sự kiện" />} />
+            <Route path="my-events" element={<PlaceholderPage title="Sự kiện & Vé của tôi" />} />
+            <Route path="notifications" element={<PlaceholderPage title="Trung tâm thông báo" />} />
+            <Route path="profile" element={<PlaceholderPage title="Hồ sơ & Cài đặt" />} />
+
+            {/* Management Routes */}
+            <Route path="manage/dashboard" element={<PlaceholderPage title="Bảng điều khiển Tổ chức" />} />
+            <Route path="manage/events/create" element={<PlaceholderPage title="Tạo sự kiện mới" />} />
+            <Route path="manage/checkin" element={<PlaceholderPage title="Quét QR Check-in" />} />
+            <Route path="manage/team" element={<PlaceholderPage title="Quản lý Thành viên & Phân quyền" />} />
+            <Route path="manage/invitations" element={<PlaceholderPage title="Quản lý Lời mời" />} />
+            <Route path="manage/activity" element={<PlaceholderPage title="Nhật ký hoạt động (Audit Log)" />} />
+            <Route path="manage/analytics" element={<PlaceholderPage title="Thống kê & Báo cáo" />} />
+            <Route path="manage/settings" element={<PlaceholderPage title="Cài đặt cộng đồng" />} />
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
