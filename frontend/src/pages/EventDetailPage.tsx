@@ -31,6 +31,17 @@ export const EventDetailPage: React.FC = () => {
     setEvent((prev: any) => ({ ...prev, is_saved: data.is_saved }));
   };
 
+  const handleRegister = async () => {
+  if (!eventId) return;
+  try {
+    const { data } = await api.post(`/events/${eventId}/register`, { agreed_to_terms: true });
+    alert(data.message);
+    setEvent((prev: any) => ({ ...prev, my_registration_status: data.status }));
+  } catch (err: any) {
+    alert(err?.response?.data?.message || "Đăng ký thất bại");
+  }
+};
+
   if (loading) return <div className="py-12 text-center text-[#64748B]">Đang tải chi tiết sự kiện...</div>;
   if (error || !event) return <div className="p-6 bg-red-50 text-[#E63946] rounded-2xl">{error || "Không tìm thấy sự kiện"}</div>;
 
@@ -189,10 +200,10 @@ export const EventDetailPage: React.FC = () => {
                 </button>
               ) : (
                 <button
-                  onClick={() => alert("Sẽ kết nối Form Đăng ký & Vé QR ở Module 4 & 5")}
-                  className="w-full h-12 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition"
+                    onClick={handleRegister}
+                    className="w-full h-12 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition"
                 >
-                  {isFull ? "Tham gia danh sách chờ" : "Đăng ký tham gia"}
+                    {isFull ? "Tham gia danh sách chờ" : "Đăng ký tham gia"}
                 </button>
               )}
             </div>

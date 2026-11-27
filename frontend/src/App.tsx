@@ -3,7 +3,6 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { MainLayout } from "./layouts/MainLayout";
-
 import { LoginPage } from "./pages/auth/LoginPage";
 import { RegisterPage } from "./pages/auth/RegisterPage";
 import { VerifyEmailPage } from "./pages/auth/VerifyEmailPage";
@@ -15,6 +14,8 @@ import { AcceptInvitationPage } from "./pages/public/AcceptInvitationPage";
 import { ExploreEventsPage } from "./pages/ExploreEventsPage";
 import { EventDetailPage } from "./pages/EventDetailPage";
 import { CreateEventPage } from "./pages/manage/CreateEventPage";
+import { MyEventsPage } from "./pages/MyEventsPage";
+import { CheckinPage } from "./pages/manage/CheckinPage";
 
 // Placeholder tạm cho các module tiếp theo
 const PlaceholderPage: React.FC<{ title: string }> = ({ title }) => (
@@ -49,6 +50,7 @@ export default function App() {
           >
             <Route index element={<PlaceholderPage title="Trang chủ (Home Dashboard)" />} />
             <Route path="explore" element={<ExploreEventsPage />} />
+            <Route path="my-events" element={<MyEventsPage />} />
             <Route path="events/:eventId" element={<EventDetailPage />} />
             <Route path="notifications" element={<PlaceholderPage title="Trung tâm thông báo" />} />
             <Route path="profile" element={<PlaceholderPage title="Hồ sơ & Cài đặt" />} />
@@ -56,7 +58,7 @@ export default function App() {
             {/* Management Routes */}
             <Route path="manage/dashboard" element={<PlaceholderPage title="Bảng điều khiển Tổ chức" />} />
             <Route path="manage/events/create" element={<CreateEventPage />} />
-            <Route path="manage/checkin" element={<PlaceholderPage title="Quét QR Check-in" />} />
+            <Route path="manage/checkin" element={<CheckinPage />} />
             <Route path="manage/team" element={<TeamPermissionsPage />} />
             <Route path="manage/invitations" element={<InvitationsPage />} />
             <Route path="manage/activity" element={<PlaceholderPage title="Nhật ký hoạt động (Audit Log)" />} />
