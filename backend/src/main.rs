@@ -93,6 +93,11 @@ async fn main() {
         .route("/api/events/:event_id/save", post(handlers::event::toggle_save_event))
         .route("/api/events/:event_id/status", patch(handlers::event::update_event_status))
         .route("/api/communities/:community_id/events", post(handlers::event::create_event))
+        .route("/api/events/:event_id/register", post(handlers::registration::register_event))
+        .route("/api/registrations/:registration_id/cancel", post(handlers::registration::cancel_registration))
+        .route("/api/me/events", get(handlers::registration::my_events))
+        .route("/api/events/:event_id/checkin/stats", get(handlers::registration::checkin_stats))
+        .route("/api/events/:event_id/checkin", post(handlers::registration::scan_checkin))
         .layer(cors)
         .with_state(state);
 
