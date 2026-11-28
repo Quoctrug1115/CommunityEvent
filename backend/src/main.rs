@@ -125,6 +125,7 @@ async fn main() {
         .route("/api/events/:event_id/participants", get(handlers::participant::list_participants))
         .route("/api/events/:event_id/registrations/:registration_id/decision", post(handlers::participant::decide_registration))
         .route("/api/events/:event_id", get(handlers::event::get_event_detail).put(handlers::event::update_event))
+        .route("/api/events/:event_id/announcements",get(handlers::announcement::list_event_announcements).post(handlers::announcement::send_event_announcement),)
         // 
         .route("/api/notifications", get(handlers::notification::list_notifications))
         .route("/api/notifications/read-all", patch(handlers::notification::mark_all_as_read))

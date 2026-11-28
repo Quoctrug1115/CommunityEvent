@@ -190,4 +190,49 @@ impl Mailer {
         );
         self.send_html(to_email, &format!("[EventHub] Thông báo: {event_title} {status_label}"), html).await
     }
+    /// 5. Thông báo hàng loạt từ Ban tổ chức sự kiện
+    pub async fn send_event_announcement(
+        &self,
+        to_email: &str,
+        attendee_name: &str,
+        event_title: &str,
+        announcement_title: &str,
+        announcement_message: &str,
+        event_id: &str,
+    ) -> Result<(), String> {
+        let link = format!("{}/events/{}", self.app_url, event_id);
+        let safe_body = announcement_message
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+            .replace('\n', "<br/>");
+
+        let html = format!(
+            r#"
+            <div style="font-family: Arial, sans-serif; max-width: 580px; margin: 0 auto; border: 1px solid #E2E8F0; border-radius: 16px; padding: 24px;">
+                <div style="font-size: 12px; font-weight: 600; color: #2563EB; text-transform: uppercase; letter-spacing: 0.5px;">
+                    Thông báo từ Ban tổ chức
+                </div>
+                <h2 style="color: #0F172A; margin: 8px 0 4px;">{announcement_title}</h2>
+                <p style="color: #64748B; font-size: 13px; margin-top: 0;">Sự kiện: <b>{event_title}</b></p>
+                <p style="color: #334155;">Chào <b>{attendee_name}</b>,</p>
+                <div style="background: #F8FAFC; border-left: 4px solid #2563EB; padding: 14px 16px; border-radius: 8px; color: #1E293B; line-height: 1.6; margin: 16px 0;">
+                    {safe_body}
+                </div>
+                <div style="margin-top: 20px;">
+                    <a href="{link}" style="display: inline-block; background: #2563EB; color: #ffffff; text-decoration: none; padding: 11px 18px; border-radius: 10px; font-weight: 600; font-size: 14px;">
+                        Xem chi tiết sự kiện
+                    </a>
+                </div>
+            </div>
+            "#
+        );
+
+        self.send_html(
+            to_email,
+            &format!("[EventHub] {}: {}", event_title, announcement_title),
+            html,
+        )
+        .await
+    }
 }
