@@ -3,9 +3,12 @@ import { Link } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Calendar, MapPin, QrCode, X, XCircle } from "lucide-react";
 import { api } from "../api/axiosClient";
+import { useAuth } from "../context/AuthContext";
+import { TicketDownloadCard } from "../components/TicketDownloadCard";
 import type { MyEventItem } from "../types/registration";
 
 export const MyEventsPage: React.FC = () => {
+  const { user } = useAuth();
   const [items, setItems] = useState<MyEventItem[]>([]);
   const [tab, setTab] = useState<"upcoming" | "pending" | "completed" | "cancelled">("upcoming");
   const [loading, setLoading] = useState(true);
@@ -47,7 +50,9 @@ export const MyEventsPage: React.FC = () => {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Sự kiện & Vé của tôi</h1>
-        <p className="text-sm text-[#64748B] mt-1">Quản lý các sự kiện đã đăng ký và xuất trình mã QR khi check-in.</p>
+        <p className="text-sm text-[#64748B] mt-1">
+          Quản lý các sự kiện đã đăng ký và xuất trình mã QR khi check-in.
+        </p>
       </div>
 
       {/* Tabs */}
@@ -84,7 +89,10 @@ export const MyEventsPage: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filtered.map((item) => (
-            <div key={item.registration_id} className="bg-white border border-[#E2E8F0] rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div
+              key={item.registration_id}
+              className="bg-white border border-[#E2E8F0] rounded-2xl p-5 flex flex-col justify-between gap-4"
+            >
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-mono text-[#64748B]">{item.registration_reference}</span>
@@ -103,7 +111,10 @@ export const MyEventsPage: React.FC = () => {
                   </span>
                 </div>
 
-                <Link to={`/events/${item.event_id}`} className="block text-base font-bold text-slate-900 mt-2 hover:text-[#2563EB]">
+                <Link
+                  to={`/events/${item.event_id}`}
+                  className="block text-base font-bold text-slate-900 mt-2 hover:text-[#2563EB]"
+                >
                   {item.event_title}
                 </Link>
 
@@ -142,29 +153,28 @@ export const MyEventsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Modal Vé Điện Tử QR */}
+      {/* Modal Vé Điện Tử QR + Tải PNG / PDF */}
       {activeTicket && activeTicket.qr_payload && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-xl relative">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-xl relative">
             <button
               onClick={() => setActiveTicket(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-slate-100"
+              className="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-slate-100 z-10"
             >
               <X className="w-5 h-5 text-slate-500" />
             </button>
 
-            <span className="inline-block px-3 py-1 rounded-full bg-emerald-50 text-[#10B981] text-xs font-semibold">
-              {activeTicket.ticket_status === "checked_in" ? "ĐÃ CHECK-IN" : "VÉ HỢP LỆ"}
-            </span>
-            <h2 className="text-lg font-bold text-slate-900 mt-3">{activeTicket.event_title}</h2>
-            <p className="text-xs text-[#64748B] mt-1">{new Date(activeTicket.start_time).toLocaleString("vi-VN")}</p>
-
-            <div className="my-6 p-4 bg-white border-2 border-dashed border-[#E2E8F0] rounded-2xl inline-block">
-              <QRCodeSVG value={activeTicket.qr_payload} size={200} level="M" />
+            <div className="pt-2">
+              <TicketDownloadCard
+                ticket_reference={activeTicket.ticket_reference || activeTicket.registration_reference}
+                event_title={activeTicket.event_title}
+                start_time={activeTicket.start_time}
+                venue_name={activeTicket.venue_name}
+                attendee_name={user?.full_name || ""}
+                status={activeTicket.ticket_status === "checked_in" ? "ĐÃ CHECK-IN" : "VÉ HỢP LỆ"}
+                qrElement={<QRCodeSVG value={activeTicket.qr_payload} size={180} level="M" />}
+              />
             </div>
-
-            <div className="text-sm font-mono font-bold text-slate-800">{activeTicket.ticket_reference}</div>
-            <p className="text-xs text-[#64748B] mt-1">Đưa mã QR này cho tình nguyện viên tại cổng check-in</p>
           </div>
         </div>
       )}

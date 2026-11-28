@@ -7,3 +7,4 @@ pub mod admin;
 pub mod notification;
 pub mod profile_community;
 pub mod participant;
+pub mod upload;

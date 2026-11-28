@@ -4,7 +4,7 @@ mod models;
 mod utils;
 use crate::utils::mailer::Mailer;
 use axum::{
-    extract::{Path, State},
+    extract::{Path, State, DefaultBodyLimit},
     http::{HeaderValue, Method, StatusCode},
     routing::{get, post, patch},
     Json, Router,
@@ -15,6 +15,7 @@ use tower_http::cors::{Any, CorsLayer};
 use uuid::Uuid;
 use std::sync::Arc;
 use crate::middleware::rbac::{check_permission, AuthUser};
+use tower_http::services::ServeDir;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -111,6 +112,8 @@ async fn main() {
         // catagory
         .route("/api/categories", get(handlers::event::list_categories))
         .route("/api/manage/participants", get(handlers::participant::list_all_managed_participants))
+        .route("/api/registrations/:registration_id/cancel", post(handlers::registration::cancel_registration))
+        .route("/api/upload/image",post(handlers::upload::upload_image).layer(DefaultBodyLimit::max(6 * 1024 * 1024)),).nest_service("/uploads", ServeDir::new("uploads"))
         // events
         .route("/api/events", get(handlers::event::explore_events))
         .route("/api/events/:event_id/save", post(handlers::event::toggle_save_event))
@@ -123,7 +126,6 @@ async fn main() {
         .route("/api/events/:event_id/registrations/:registration_id/decision", post(handlers::participant::decide_registration))
         .route("/api/events/:event_id", get(handlers::event::get_event_detail).put(handlers::event::update_event))
         // 
-        .route("/api/registrations/:registration_id/cancel", post(handlers::registration::cancel_registration))
         .route("/api/notifications", get(handlers::notification::list_notifications))
         .route("/api/notifications/read-all", patch(handlers::notification::mark_all_as_read))
         .route("/api/notifications/:notification_id/read", patch(handlers::notification::mark_as_read))

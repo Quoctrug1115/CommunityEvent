@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Plus, Trash2 } from "lucide-react";
 import { api } from "../../api/axiosClient";
 import { useAuth } from "../../context/AuthContext";
+import { ImageUploadField } from "../../components/ImageUploadField";
 import type { EventCategory, EventFormat, EventVisibility } from "../../types/event";
 
 function toLocalDateTimeInput(date: Date): string {
@@ -212,18 +213,12 @@ export const CreateEventPage: React.FC = () => {
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Link ảnh bìa (Cover URL)
-              </label>
-              <input
-                type="url"
-                value={coverUrl}
-                onChange={(e) => setCoverUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm"
-              />
-            </div>
+            <ImageUploadField
+              label="Ảnh bìa sự kiện"
+              value={coverUrl}
+              onChange={setCoverUrl}
+              variant="cover"
+            />
           </>
         )}
 

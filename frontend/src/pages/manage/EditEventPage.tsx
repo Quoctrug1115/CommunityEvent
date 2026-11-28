@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Plus, Trash2, Save, ArrowLeft, Clock } from "lucide-react";
 import { api } from "../../api/axiosClient";
+import { ImageUploadField } from "../../components/ImageUploadField";
 import type { EventCategory, EventFormat, EventVisibility } from "../../types/event";
 
 function toLocalInput(iso?: string | null): string {
@@ -167,7 +168,9 @@ export const EditEventPage: React.FC = () => {
     }
   };
 
-  if (loading) return <div className="py-12 text-center text-sm text-[#64748B]">Đang tải dữ liệu sự kiện...</div>;
+  if (loading) {
+    return <div className="py-12 text-center text-sm text-[#64748B]">Đang tải dữ liệu sự kiện...</div>;
+  }
 
   return (
     <form onSubmit={handleSave} className="max-w-4xl mx-auto space-y-6">
@@ -182,7 +185,9 @@ export const EditEventPage: React.FC = () => {
           </button>
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Chỉnh sửa Sự kiện & Lịch trình</h1>
-            <p className="text-sm text-[#64748B]">Cập nhật thông tin, thời gian, các phiên agenda và diễn giả.</p>
+            <p className="text-sm text-[#64748B]">
+              Cập nhật thông tin, ảnh bìa, thời gian, các phiên agenda và diễn giả.
+            </p>
           </div>
         </div>
         <button
@@ -195,27 +200,53 @@ export const EditEventPage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-[#E63946] text-sm">{error}</div>
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-[#E63946] text-sm">
+          {error}
+        </div>
       )}
 
-      {/* Thông tin cơ bản & Thời gian */}
+      {/* 1. Thông tin cơ bản & Thời gian */}
       <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 space-y-4">
         <h2 className="text-base font-bold text-slate-900">1. Thông tin chung & Địa điểm</h2>
+
+        <ImageUploadField
+          label="Ảnh bìa sự kiện"
+          value={coverUrl}
+          onChange={setCoverUrl}
+          variant="cover"
+        />
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-slate-700 mb-1">Tên sự kiện *</label>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm" />
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm"
+            />
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Danh mục</label>
-            <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm">
+            <select
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm"
+            >
               <option value="">-- Chọn danh mục --</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
             </select>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Hình thức</label>
-            <select value={format} onChange={(e) => setFormat(e.target.value as EventFormat)} className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm">
+            <select
+              value={format}
+              onChange={(e) => setFormat(e.target.value as EventFormat)}
+              className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm"
+            >
               <option value="in_person">Trực tiếp (In-person)</option>
               <option value="online">Trực tuyến (Online)</option>
               <option value="hybrid">Kết hợp (Hybrid)</option>
@@ -223,41 +254,88 @@ export const EditEventPage: React.FC = () => {
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Bắt đầu *</label>
-            <input type="datetime-local" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm" />
+            <input
+              type="datetime-local"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm"
+            />
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Kết thúc *</label>
-            <input type="datetime-local" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm" />
+            <input
+              type="datetime-local"
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm"
+            />
           </div>
           {format !== "online" && (
             <>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Tên địa điểm</label>
-                <input value={venueName} onChange={(e) => setVenueName(e.target.value)} className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm" />
+                <input
+                  value={venueName}
+                  onChange={(e) => setVenueName(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm"
+                />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Địa chỉ chi tiết</label>
-                <input value={venueAddress} onChange={(e) => setVenueAddress(e.target.value)} className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm" />
+                <input
+                  value={venueAddress}
+                  onChange={(e) => setVenueAddress(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm"
+                />
               </div>
             </>
           )}
           {format !== "in_person" && (
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1">Link họp trực tuyến</label>
-              <input value={onlineUrl} onChange={(e) => setOnlineUrl(e.target.value)} className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm" />
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Link họp trực tuyến
+              </label>
+              <input
+                value={onlineUrl}
+                onChange={(e) => setOnlineUrl(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm"
+              />
             </div>
           )}
           <div className="sm:col-span-2">
+            <label className="block text-sm font-medium text-slate-700 mb-1">Mô tả ngắn</label>
+            <input
+              value={shortDesc}
+              onChange={(e) => setShortDesc(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm"
+            />
+          </div>
+          <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-slate-700 mb-1">Mô tả chi tiết</label>
-            <textarea rows={3} value={fullDesc} onChange={(e) => setFullDesc(e.target.value)} className="w-full p-3 rounded-xl border border-[#E2E8F0] text-sm" />
+            <textarea
+              rows={3}
+              value={fullDesc}
+              onChange={(e) => setFullDesc(e.target.value)}
+              className="w-full p-3 rounded-xl border border-[#E2E8F0] text-sm"
+            />
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Sức chứa tối đa</label>
-            <input type="number" min={1} value={capacity} onChange={(e) => setCapacity(e.target.value)} className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm" />
+            <input
+              type="number"
+              min={1}
+              value={capacity}
+              onChange={(e) => setCapacity(e.target.value)}
+              className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] text-sm"
+            />
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Phạm vi hiển thị</label>
-            <select value={visibility} onChange={(e) => setVisibility(e.target.value as EventVisibility)} className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm">
+            <select
+              value={visibility}
+              onChange={(e) => setVisibility(e.target.value as EventVisibility)}
+              className="w-full h-11 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm"
+            >
               <option value="public">Công khai (Public)</option>
               <option value="community_only">Chỉ thành viên cộng đồng</option>
               <option value="private_invite_only">Riêng tư / Chỉ qua lời mời</option>
@@ -266,17 +344,25 @@ export const EditEventPage: React.FC = () => {
         </div>
         <div className="flex flex-wrap gap-6 pt-2">
           <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={requiresApproval} onChange={(e) => setRequiresApproval(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={requiresApproval}
+              onChange={(e) => setRequiresApproval(e.target.checked)}
+            />
             Yêu cầu duyệt đăng ký
           </label>
           <label className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={waitlistEnabled} onChange={(e) => setWaitlistEnabled(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={waitlistEnabled}
+              onChange={(e) => setWaitlistEnabled(e.target.checked)}
+            />
             Bật danh sách chờ (Waitlist)
           </label>
         </div>
       </div>
 
-      {/* Lịch trình (Agenda) */}
+      {/* 2. Lịch trình (Agenda) */}
       <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -293,7 +379,9 @@ export const EditEventPage: React.FC = () => {
         </div>
 
         {agendaItems.length === 0 ? (
-          <p className="text-sm text-[#64748B]">Chưa có phiên lịch trình nào. Bấm "Thêm phiên lịch trình" để tạo.</p>
+          <p className="text-sm text-[#64748B]">
+            Chưa có phiên lịch trình nào. Bấm "Thêm phiên lịch trình" để tạo.
+          </p>
         ) : (
           <div className="space-y-3">
             {agendaItems.map((item, idx) => (
@@ -303,7 +391,9 @@ export const EditEventPage: React.FC = () => {
                     placeholder="Tên phiên (VD: Khai mạc & Keynote)"
                     value={item.title}
                     onChange={(e) =>
-                      setAgendaItems((prev) => prev.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x)))
+                      setAgendaItems((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, title: e.target.value } : x))
+                      )
                     }
                     className="flex-1 h-10 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm font-medium"
                   />
@@ -311,7 +401,9 @@ export const EditEventPage: React.FC = () => {
                     placeholder="Người trình bày (tùy chọn)"
                     value={item.speaker_name}
                     onChange={(e) =>
-                      setAgendaItems((prev) => prev.map((x, i) => (i === idx ? { ...x, speaker_name: e.target.value } : x)))
+                      setAgendaItems((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, speaker_name: e.target.value } : x))
+                      )
                     }
                     className="w-48 h-10 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm"
                   />
@@ -328,7 +420,9 @@ export const EditEventPage: React.FC = () => {
                     type="datetime-local"
                     value={item.start_time}
                     onChange={(e) =>
-                      setAgendaItems((prev) => prev.map((x, i) => (i === idx ? { ...x, start_time: e.target.value } : x)))
+                      setAgendaItems((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, start_time: e.target.value } : x))
+                      )
                     }
                     className="h-10 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm"
                   />
@@ -336,7 +430,9 @@ export const EditEventPage: React.FC = () => {
                     type="datetime-local"
                     value={item.end_time}
                     onChange={(e) =>
-                      setAgendaItems((prev) => prev.map((x, i) => (i === idx ? { ...x, end_time: e.target.value } : x)))
+                      setAgendaItems((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, end_time: e.target.value } : x))
+                      )
                     }
                     className="h-10 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm"
                   />
@@ -345,7 +441,9 @@ export const EditEventPage: React.FC = () => {
                   placeholder="Mô tả ngắn nội dung phiên..."
                   value={item.description}
                   onChange={(e) =>
-                    setAgendaItems((prev) => prev.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x)))
+                    setAgendaItems((prev) =>
+                      prev.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x))
+                    )
                   }
                   className="w-full h-10 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm"
                 />
@@ -355,7 +453,7 @@ export const EditEventPage: React.FC = () => {
         )}
       </div>
 
-      {/* Diễn giả */}
+      {/* 3. Diễn giả */}
       <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-bold text-slate-900">3. Diễn giả</h2>
@@ -373,7 +471,9 @@ export const EditEventPage: React.FC = () => {
               placeholder="Tên diễn giả"
               value={sp.name}
               onChange={(e) =>
-                setSpeakers((prev) => prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))
+                setSpeakers((prev) =>
+                  prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x))
+                )
               }
               className="flex-1 h-10 px-3 rounded-xl border border-[#E2E8F0] text-sm"
             />
@@ -381,7 +481,9 @@ export const EditEventPage: React.FC = () => {
               placeholder="Chức danh"
               value={sp.role_title}
               onChange={(e) =>
-                setSpeakers((prev) => prev.map((x, i) => (i === idx ? { ...x, role_title: e.target.value } : x)))
+                setSpeakers((prev) =>
+                  prev.map((x, i) => (i === idx ? { ...x, role_title: e.target.value } : x))
+                )
               }
               className="flex-1 h-10 px-3 rounded-xl border border-[#E2E8F0] text-sm"
             />
