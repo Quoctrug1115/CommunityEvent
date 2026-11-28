@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, CheckCircle2, Ban, ExternalLink } from "lucide-react";
+import { Plus, CheckCircle2, Ban, ExternalLink, Pencil } from "lucide-react";
 import { api } from "../../api/axiosClient";
 import { useAuth } from "../../context/AuthContext";
 
@@ -151,6 +151,12 @@ export const OrganizerDashboardPage: React.FC = () => {
                     <td className="py-3.5 px-4 text-right space-x-2">
                       <Link to={`/events/${ev.id}`} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] text-xs font-medium hover:bg-slate-100">
                         <ExternalLink className="w-3.5 h-3.5" /> Xem
+                      </Link>
+                      <Link
+                        to={`/manage/events/${ev.id}/edit`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] text-xs font-medium hover:bg-slate-100"
+                      >
+                        <Pencil className="w-3.5 h-3.5" /> Sửa
                       </Link>
                       {ev.status === "draft" && (
                         <button onClick={() => changeStatus(ev.id, "published")} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#10B981] text-white text-xs font-medium">

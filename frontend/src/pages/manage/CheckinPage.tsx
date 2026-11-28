@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { QrCode, CheckCircle2, AlertTriangle, XCircle, Search } from "lucide-react";
 import { api } from "../../api/axiosClient";
 import type { EventCardItem } from "../../types/event";
+import { QrCameraScanner } from "../../components/QrCameraScanner";
 
 interface CheckinStats {
   event_title: string;
@@ -12,7 +13,13 @@ interface CheckinStats {
 }
 
 interface ScanResult {
-  result: "success" | "already_checked_in" | "invalid_ticket" | "cancelled_ticket" | "wrong_event" | "expired_ticket";
+  result:
+    | "success"
+    | "already_checked_in"
+    | "invalid_ticket"
+    | "cancelled_ticket"
+    | "wrong_event"
+    | "expired_ticket";
   message: string;
   ticket_reference?: string;
   attendee_name?: string;
@@ -26,6 +33,12 @@ export const CheckinPage: React.FC = () => {
   const [inputCode, setInputCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [lastResult, setLastResult] = useState<ScanResult | null>(null);
+
+  // Giữ eventId mới nhất cho callback của camera QR
+  const eventIdRef = useRef(eventId);
+  useEffect(() => {
+    eventIdRef.current = eventId;
+  }, [eventId]);
 
   useEffect(() => {
     api.get("/events").then((res) => {
@@ -49,22 +62,22 @@ export const CheckinPage: React.FC = () => {
     if (eventId) fetchStats(eventId);
   }, [eventId]);
 
-  const handleScan = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!eventId || !inputCode.trim()) return;
+  const submitCheckin = async (rawCode: string) => {
+    const activeEventId = eventIdRef.current;
+    const val = rawCode.trim();
+    if (!activeEventId || !val) return;
 
     setSubmitting(true);
     try {
-      const val = inputCode.trim();
       const isQr = val.includes(".");
-      const { data } = await api.post(`/events/${eventId}/checkin`, {
+      const { data } = await api.post(`/events/${activeEventId}/checkin`, {
         qr_payload: isQr ? val : null,
         ticket_reference: !isQr ? val : null,
         method: isQr ? "qr_scan" : "manual_lookup",
       });
       setLastResult(data);
       setInputCode("");
-      fetchStats(eventId);
+      fetchStats(activeEventId);
     } catch (err: any) {
       setLastResult({
         result: "invalid_ticket",
@@ -75,12 +88,19 @@ export const CheckinPage: React.FC = () => {
     }
   };
 
+  const handleScan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitCheckin(inputCode);
+  };
+
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Quét QR & Check-in</h1>
-          <p className="text-sm text-[#64748B] mt-1">Hỗ trợ máy quét QR (USB/Bluetooth) hoặc nhập mã vé thủ công.</p>
+          <p className="text-sm text-[#64748B] mt-1">
+            Hỗ trợ quét trực tiếp bằng Camera, máy quét QR (USB/Bluetooth) hoặc nhập mã vé thủ công.
+          </p>
         </div>
 
         <select
@@ -117,6 +137,14 @@ export const CheckinPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Camera QR Scanner */}
+      <QrCameraScanner
+        onScanSuccess={(qrCode) => {
+          setInputCode(qrCode);
+          submitCheckin(qrCode);
+        }}
+      />
 
       {/* Scanner Input Box */}
       <form onSubmit={handleScan} className="bg-white border border-[#E2E8F0] rounded-2xl p-6 space-y-4">
