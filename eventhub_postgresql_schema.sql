@@ -825,3 +825,19 @@ ON CONFLICT (slug) DO NOTHING;
 UPDATE users
 SET status = 'active', email_verified_at = NOW()
 WHERE email = 'lqtrung55512000@gmail.com';
+
+
+CREATE TABLE IF NOT EXISTS event_announcements (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    sender_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    target_audience VARCHAR(32) NOT NULL DEFAULT 'confirmed', -- confirmed | checked_in | all_active
+    send_email BOOLEAN NOT NULL DEFAULT TRUE,
+    recipient_count INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_event_announcements_event_id
+    ON event_announcements(event_id, created_at DESC);
