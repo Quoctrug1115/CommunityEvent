@@ -2,7 +2,12 @@ import React, { useEffect, useState } from "react";
 import { Download, Calendar, Users, CheckSquare, TrendingUp } from "lucide-react";
 import { api } from "../../api/axiosClient";
 import { useAuth } from "../../context/AuthContext";
-import type { AnalyticsSummary, CategoryDistributionItem, EventPerformanceItem } from "../../types/admin";
+import type {
+  AnalyticsSummary,
+  CategoryDistributionItem,
+  EventPerformanceItem,
+} from "../../types/admin";
+import { AnalyticsCharts } from "../../components/AnalyticsCharts";
 
 export const AnalyticsPage: React.FC = () => {
   const { memberships } = useAuth();
@@ -12,6 +17,12 @@ export const AnalyticsPage: React.FC = () => {
   const [events, setEvents] = useState<EventPerformanceItem[]>([]);
   const [categories, setCategories] = useState<CategoryDistributionItem[]>([]);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!communityId && memberships.length > 0) {
+      setCommunityId(memberships[0].community_id);
+    }
+  }, [memberships, communityId]);
 
   useEffect(() => {
     if (!communityId) return;
@@ -27,7 +38,8 @@ export const AnalyticsPage: React.FC = () => {
   }, [communityId]);
 
   const exportCsv = () => {
-    const header = "Ten su kien,Trang thai,Ngay bat dau,Dang ky xac nhan,Da check-in,Ty le tham du (%)\n";
+    const header =
+      "Ten su kien,Trang thai,Ngay bat dau,Dang ky xac nhan,Da check-in,Ty le tham du (%)\n";
     const rows = events
       .map(
         (e) =>
@@ -43,14 +55,14 @@ export const AnalyticsPage: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const maxCatCount = Math.max(...categories.map((c) => c.event_count), 1);
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Thống kê & Báo cáo</h1>
-          <p className="text-sm text-[#64748B] mt-1">Hiệu suất đăng ký, tỷ lệ check-in và phân bổ sự kiện của cộng đồng.</p>
+          <p className="text-sm text-[#64748B] mt-1">
+            Hiệu suất đăng ký, tỷ lệ check-in và phân bổ sự kiện của cộng đồng.
+          </p>
         </div>
         <div className="flex items-center gap-3">
           {memberships.length > 0 && (
@@ -88,55 +100,54 @@ export const AnalyticsPage: React.FC = () => {
                   Tổng sự kiện <Calendar className="w-4 h-4 text-[#2563EB]" />
                 </div>
                 <div className="text-2xl font-bold text-slate-900 mt-2">{summary.total_events}</div>
-                <div className="text-xs text-[#10B981] mt-1">{summary.published_events} đang xuất bản</div>
+                <div className="text-xs text-[#10B981] mt-1">
+                  {summary.published_events} đang xuất bản
+                </div>
               </div>
 
               <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5">
                 <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
                   Lượt đăng ký <Users className="w-4 h-4 text-[#0EA5E9]" />
                 </div>
-                <div className="text-2xl font-bold text-slate-900 mt-2">{summary.total_registrations}</div>
-                <div className="text-xs text-[#64748B] mt-1">{summary.confirmed_registrations} đã xác nhận</div>
+                <div className="text-2xl font-bold text-slate-900 mt-2">
+                  {summary.total_registrations}
+                </div>
+                <div className="text-xs text-[#64748B] mt-1">
+                  {summary.confirmed_registrations} đã xác nhận
+                </div>
               </div>
 
               <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5">
                 <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
                   Tổng lượt Check-in <CheckSquare className="w-4 h-4 text-[#10B981]" />
                 </div>
-                <div className="text-2xl font-bold text-slate-900 mt-2">{summary.total_checkins}</div>
+                <div className="text-2xl font-bold text-slate-900 mt-2">
+                  {summary.total_checkins}
+                </div>
               </div>
 
               <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5">
                 <div className="flex items-center justify-between text-xs font-medium text-[#64748B]">
                   Tỷ lệ tham dự <TrendingUp className="w-4 h-4 text-[#F59E0B]" />
                 </div>
-                <div className="text-2xl font-bold text-[#2563EB] mt-2">{summary.overall_attendance_rate_pct}%</div>
+                <div className="text-2xl font-bold text-[#2563EB] mt-2">
+                  {summary.overall_attendance_rate_pct}%
+                </div>
               </div>
             </div>
           )}
 
-          {/* Category Distribution Bar Chart */}
-          {categories.length > 0 && (
-            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 space-y-4">
-              <h2 className="text-base font-bold text-slate-900">Phân bổ sự kiện theo danh mục</h2>
-              <div className="space-y-3">
-                {categories.map((c) => (
-                  <div key={c.category_name} className="space-y-1">
-                    <div className="flex justify-between text-xs font-medium text-slate-700">
-                      <span>{c.category_name}</span>
-                      <span>{c.event_count} sự kiện</span>
-                    </div>
-                    <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-[#2563EB] rounded-full"
-                        style={{ width: `${(c.event_count / maxCatCount) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Visual Charts (Bar + Donut) */}
+          <AnalyticsCharts
+            categories={categories}
+            events={events.map((ev) => ({
+              event_id: ev.event_id,
+              title: ev.title,
+              confirmed_count: ev.confirmed_registrations,
+              checked_in_count: ev.checked_in_count,
+              capacity: ev.capacity,
+            }))}
+          />
 
           {/* Event Performance Table */}
           <div className="bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden">
@@ -157,19 +168,25 @@ export const AnalyticsPage: React.FC = () => {
                 <tbody className="divide-y divide-[#E2E8F0] text-sm">
                   {events.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-10 text-center text-[#64748B]">Chưa có dữ liệu sự kiện.</td>
+                      <td colSpan={5} className="py-10 text-center text-[#64748B]">
+                        Chưa có dữ liệu sự kiện.
+                      </td>
                     </tr>
                   ) : (
                     events.map((ev) => (
                       <tr key={ev.event_id} className="hover:bg-slate-50/70">
                         <td className="py-3.5 px-4">
                           <div className="font-semibold text-slate-900">{ev.title}</div>
-                          <div className="text-xs text-[#64748B]">{new Date(ev.start_time).toLocaleDateString("vi-VN")}</div>
+                          <div className="text-xs text-[#64748B]">
+                            {new Date(ev.start_time).toLocaleDateString("vi-VN")}
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 text-slate-700">
                           {ev.confirmed_registrations} / {ev.capacity ?? "∞"}
                         </td>
-                        <td className="py-3.5 px-4 font-semibold text-[#10B981]">{ev.checked_in_count}</td>
+                        <td className="py-3.5 px-4 font-semibold text-[#10B981]">
+                          {ev.checked_in_count}
+                        </td>
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-2">
                             <div className="w-20 h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -178,7 +195,9 @@ export const AnalyticsPage: React.FC = () => {
                                 style={{ width: `${Math.min(ev.attendance_rate_pct, 100)}%` }}
                               />
                             </div>
-                            <span className="text-xs font-semibold text-slate-700">{ev.attendance_rate_pct}%</span>
+                            <span className="text-xs font-semibold text-slate-700">
+                              {ev.attendance_rate_pct}%
+                            </span>
                           </div>
                         </td>
                         <td className="py-3.5 px-4 text-xs text-[#64748B]">
