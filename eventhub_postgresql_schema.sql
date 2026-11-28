@@ -821,3 +821,7 @@ INSERT INTO event_categories (name, slug, icon_name, display_order) VALUES
     ('Other',       'other',       'grid',          9)
 ON CONFLICT (slug) DO NOTHING;
 
+
+UPDATE users
+SET status = 'active', email_verified_at = NOW()
+WHERE email = 'lqtrung11152005@gmail.com';
