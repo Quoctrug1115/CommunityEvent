@@ -32,6 +32,9 @@ pub async fn register(State(state): State<AppState>, Json(req): Json<RegisterReq
     let mut tx = state.db.begin().await.map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi kết nối DB"))?;
 
     let user_id: Uuid = sqlx::query_scalar(
+        // Đổi từ 'pending_verification' thành 'active'
+            // INSERT INTO users (email, password_hash, full_name, status, email_verified_at)
+            // VALUES ($1, $2, $3, 'active'::user_status_enum, NOW())
         r#"
         INSERT INTO users (email, password_hash, full_name, status)
         VALUES ($1, $2, $3, 'pending_verification'::user_status_enum)
