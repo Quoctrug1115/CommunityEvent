@@ -841,3 +841,19 @@ CREATE TABLE IF NOT EXISTS event_announcements (
 
 CREATE INDEX IF NOT EXISTS idx_event_announcements_event_id
     ON event_announcements(event_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS event_feedbacks (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    rating INT NOT NULL CHECK (rating >= 1 AND rating <= 5),
+    comment TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (event_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_event_feedbacks_event_id
+    ON event_feedbacks(event_id, created_at DESC);
+
+
