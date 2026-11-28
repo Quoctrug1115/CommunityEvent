@@ -186,24 +186,34 @@ pub async fn list_managed_events(
     let rows = sqlx::query(
         r#"
         SELECT
-            event_id, title, status::text AS status, start_time, capacity,
-            total_registrations, confirmed_registrations, pending_approvals, checked_in_count
-        FROM v_event_performance_summary
-        WHERE community_id = $1
-        ORDER BY start_time DESC
+            e.id,
+            e.title,
+            e.status::text AS status,
+            e.start_time,
+            e.capacity,
+            (SELECT COUNT(*) FROM event_registrations r WHERE r.event_id = e.id) AS total_registrations,
+            (SELECT COUNT(*) FROM event_registrations r WHERE r.event_id = e.id AND r.status = 'confirmed') AS confirmed_registrations,
+            (SELECT COUNT(*) FROM event_registrations r WHERE r.event_id = e.id AND r.status = 'pending_approval') AS pending_approvals,
+            (SELECT COUNT(*) FROM tickets t WHERE t.event_id = e.id AND t.status = 'checked_in') AS checked_in_count
+        FROM events e
+        WHERE e.community_id = $1
+        ORDER BY e.start_time DESC
         LIMIT 50
         "#,
     )
     .bind(community_id)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi tải sự kiện quản lý"))?;
+    .map_err(|e| {
+        eprintln!("[ERROR list_managed_events] {:?}", e);
+        err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi tải sự kiện quản lý")
+    })?;
 
     let events: Vec<Value> = rows
         .into_iter()
         .map(|r| {
             json!({
-                "id": r.get::<Uuid, _>("event_id"),
+                "id": r.get::<Uuid, _>("id"),
                 "title": r.get::<String, _>("title"),
                 "status": r.get::<String, _>("status"),
                 "start_time": r.get::<chrono::DateTime<chrono::Utc>, _>("start_time"),
@@ -305,4 +315,121 @@ pub async fn update_community_settings(
     .ok();
 
     Ok((StatusCode::OK, Json(json!({ "message": "Đã cập nhật cài đặt cộng đồng" }))))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CreateCommunityReq {
+    pub name: String,
+    pub description: Option<String>,
+    pub location: Option<String>,
+    pub is_public: Option<bool>,
+    pub requires_join_approval: Option<bool>,
+}
+
+fn make_community_slug(name: &str) -> String {
+    let base: String = name
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let trimmed = base.trim_matches('-');
+    let short_id = &Uuid::new_v4().to_string()[..6];
+    format!("{}-{}", if trimmed.is_empty() { "community" } else { trimmed }, short_id)
+}
+
+// 6. TẠO CỘNG ĐỒNG MỚI (Mọi Member đều có thể tạo và tự động trở thành Community Admin)
+pub async fn create_community(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    Json(req): Json<CreateCommunityReq>,
+) -> ApiRes {
+    if req.name.trim().len() < 3 {
+        return Err(err(
+            StatusCode::BAD_REQUEST,
+            "validation_error",
+            "Tên cộng đồng phải có ít nhất 3 ký tự",
+        ));
+    }
+
+    let slug = make_community_slug(&req.name);
+    let mut tx = state
+        .db
+        .begin()
+        .await
+        .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi kết nối DB"))?;
+
+    // 1. Tạo bản ghi trong bảng communities
+    let community_id: Uuid = sqlx::query_scalar(
+        r#"
+        INSERT INTO communities (
+            name, slug, description, location, is_public, requires_join_approval, created_by
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING id
+        "#,
+    )
+    .bind(req.name.trim())
+    .bind(&slug)
+    .bind(req.description.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+    .bind(req.location.as_deref().map(str::trim).filter(|s| !s.is_empty()))
+    .bind(req.is_public.unwrap_or(true))
+    .bind(req.requires_join_approval.unwrap_or(false))
+    .bind(auth_user.id)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Không thể tạo cộng đồng"))?;
+
+    // 2. Lấy role_id của 'community_admin'
+    let admin_role_id: Uuid =
+        sqlx::query_scalar("SELECT id FROM roles WHERE code = 'community_admin'::role_code_enum")
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Thiếu vai trò community_admin"))?;
+
+    // 3. Tự động gán người tạo làm Community Admin
+    sqlx::query(
+        r#"
+        INSERT INTO community_memberships (community_id, user_id, role_id, status)
+        VALUES ($1, $2, $3, 'active'::membership_status_enum)
+        "#,
+    )
+    .bind(community_id)
+    .bind(auth_user.id)
+    .bind(admin_role_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Không thể gán quyền quản trị"))?;
+
+    // 4. Ghi Audit Log
+    sqlx::query(
+        r#"
+        INSERT INTO audit_logs (
+            community_id, actor_user_id, actor_role_snapshot, action_category, action_type,
+            target_resource_type, target_resource_id, description, result_status
+        )
+        VALUES (
+            $1, $2, 'community_admin', 'community'::audit_category_enum, 'community.created',
+            'community', $1, $3, 'success'::audit_result_enum
+        )
+        "#,
+    )
+    .bind(community_id)
+    .bind(auth_user.id)
+    .bind(format!("Tạo cộng đồng mới '{}'", req.name.trim()))
+    .execute(&mut *tx)
+    .await
+    .ok();
+
+    tx.commit()
+        .await
+        .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi lưu giao dịch"))?;
+
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({
+            "id": community_id,
+            "slug": slug,
+            "message": "Tạo cộng đồng thành công! Bạn đã là Community Admin của cộng đồng này."
+        })),
+    ))
 }

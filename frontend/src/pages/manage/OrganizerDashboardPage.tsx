@@ -22,21 +22,35 @@ export const OrganizerDashboardPage: React.FC = () => {
   const [events, setEvents] = useState<ManagedEvent[]>([]);
   const [loading, setLoading] = useState(false);
 
+  const [error, setError] = useState<string | null>(null);
+
   const fetchManaged = async () => {
     if (!communityId) return;
     setLoading(true);
+    setError(null);
     try {
       const { data } = await api.get(`/communities/${communityId}/events/manage`);
       setEvents(data.events || []);
+    } catch (err: any) {
+      setError(err?.response?.data?.message || `Lỗi API (${err?.response?.status || "Network"})`);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchManaged();
-  }, [communityId]);
+    if (!communityId && memberships.length > 0) {
+      setCommunityId(memberships[0].community_id);
+    }
+  }, [memberships, communityId]);
 
+  // Thêm lại đoạn này để gọi API mỗi khi communityId thay đổi:
+  useEffect(() => {
+    if (communityId) {
+      fetchManaged();
+    }
+  }, [communityId]);
+  
   const changeStatus = async (eventId: string, status: "published" | "cancelled") => {
     const label = status === "published" ? "xuất bản" : "hủy";
     if (!window.confirm(`Bạn chắc chắn muốn ${label} sự kiện này?`)) return;
@@ -74,6 +88,11 @@ export const OrganizerDashboardPage: React.FC = () => {
       </div>
 
       {/* Quick KPIs */}
+      {error && (
+        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-[#E63946] text-sm">
+          {error}
+        </div>
+      )}  
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-[#E2E8F0] rounded-2xl p-4">
           <div className="text-xs text-[#64748B]">Tổng sự kiện</div>

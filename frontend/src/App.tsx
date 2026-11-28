@@ -23,6 +23,7 @@ import { HomeDashboardPage } from "./pages/HomeDashboardPage";
 import { ProfileSettingsPage } from "./pages/ProfileSettingsPage";
 import { OrganizerDashboardPage } from "./pages/manage/OrganizerDashboardPage";
 import { CommunitySettingsPage } from "./pages/manage/CommunitySettingsPage";
+import { ParticipantsPage } from "./pages/manage/ParticipantsPage";
 
 // Placeholder tạm cho các module tiếp theo
 const PlaceholderPage: React.FC<{ title: string }> = ({ title }) => (
@@ -70,6 +71,7 @@ export default function App() {
             <Route path="manage/invitations" element={<InvitationsPage />} />
             <Route path="manage/activity" element={<AuditLogPage />} />
             <Route path="manage/analytics" element={<AnalyticsPage />} />
+            <Route path="manage/participants" element={<ParticipantsPage />} />
             <Route path="manage/settings" element={<CommunitySettingsPage />} />
           </Route>
 

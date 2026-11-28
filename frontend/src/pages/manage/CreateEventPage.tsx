@@ -5,6 +5,23 @@ import { api } from "../../api/axiosClient";
 import { useAuth } from "../../context/AuthContext";
 import type { EventCategory, EventFormat, EventVisibility } from "../../types/event";
 
+function toLocalDateTimeInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function getDefaultEventTimes(): { start: string; end: string } {
+  const start = new Date();
+  start.setDate(start.getDate() + 1);
+  start.setHours(9, 0, 0, 0);
+
+  const end = new Date(start.getTime() + 2 * 60 * 60 * 1000);
+  return {
+    start: toLocalDateTimeInput(start),
+    end: toLocalDateTimeInput(end),
+  };
+}
+
 export const CreateEventPage: React.FC = () => {
   const { memberships } = useAuth();
   const navigate = useNavigate();
@@ -21,8 +38,8 @@ export const CreateEventPage: React.FC = () => {
   const [coverUrl, setCoverUrl] = useState("");
 
   const [format, setFormat] = useState<EventFormat>("in_person");
-  const [startTime, setStartTime] = useState("");
-  const [endTime, setEndTime] = useState("");
+  const [startTime, setStartTime] = useState(() => getDefaultEventTimes().start);
+  const [endTime, setEndTime] = useState(() => getDefaultEventTimes().end);
   const [venueName, setVenueName] = useState("");
   const [venueAddress, setVenueAddress] = useState("");
   const [onlineUrl, setOnlineUrl] = useState("");
@@ -37,13 +54,33 @@ export const CreateEventPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.get("/categories").then((res) => setCategories(res.data.categories || [])).catch(() => {});
+    api
+      .get("/categories")
+      .then((res) => setCategories(res.data.categories || []))
+      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!communityId && memberships.length > 0) {
+      setCommunityId(memberships[0].community_id);
+    }
+  }, [memberships, communityId]);
 
   const handleSubmit = async (publishNow: boolean) => {
     setError(null);
     if (!communityId) return setError("Vui lòng chọn cộng đồng.");
-    if (!title.trim() || !startTime || !endTime) return setError("Vui lòng nhập đầy đủ tên sự kiện và thời gian.");
+    if (!title.trim() || !startTime || !endTime) {
+      return setError("Vui lòng nhập đầy đủ tên sự kiện và thời gian.");
+    }
+
+    const startDate = new Date(startTime);
+    const endDate = new Date(endTime);
+    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+      return setError("Định dạng thời gian không hợp lệ.");
+    }
+    if (endDate <= startDate) {
+      return setError("Thời gian kết thúc phải sau thời gian bắt đầu.");
+    }
 
     setSubmitting(true);
     try {
@@ -57,8 +94,8 @@ export const CreateEventPage: React.FC = () => {
         venue_name: venueName.trim() || null,
         venue_address: venueAddress.trim() || null,
         online_meeting_url: onlineUrl.trim() || null,
-        start_time: new Date(startTime).toISOString(),
-        end_time: new Date(endTime).toISOString(),
+        start_time: startDate.toISOString(),
+        end_time: endDate.toISOString(),
         capacity: capacity ? Number(capacity) : null,
         requires_approval: requiresApproval,
         waitlist_enabled: waitlistEnabled,
@@ -78,28 +115,36 @@ export const CreateEventPage: React.FC = () => {
     <div className="max-w-3xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Tạo sự kiện mới</h1>
-        <p className="text-sm text-[#64748B] mt-1">Thiết lập thông tin, lịch trình và xuất bản sự kiện cho cộng đồng.</p>
+        <p className="text-sm text-[#64748B] mt-1">
+          Thiết lập thông tin, lịch trình và xuất bản sự kiện cho cộng đồng.
+        </p>
       </div>
 
       {/* Progress Steps */}
       <div className="grid grid-cols-3 gap-2">
-        {["1. Thông tin cơ bản", "2. Thời gian & Địa điểm", "3. Đăng ký & Xuất bản"].map((label, i) => (
-          <button
-            key={label}
-            type="button"
-            onClick={() => setStep(i + 1)}
-            className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition ${
-              step === i + 1
-                ? "bg-[#2563EB] text-white border-[#2563EB]"
-                : "bg-white text-slate-600 border-[#E2E8F0]"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+        {["1. Thông tin cơ bản", "2. Thời gian & Địa điểm", "3. Đăng ký & Xuất bản"].map(
+          (label, i) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => setStep(i + 1)}
+              className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition ${
+                step === i + 1
+                  ? "bg-[#2563EB] text-white border-[#2563EB]"
+                  : "bg-white text-slate-600 border-[#E2E8F0]"
+              }`}
+            >
+              {label}
+            </button>
+          )
+        )}
       </div>
 
-      {error && <div className="p-3 rounded-xl bg-red-50 border border-[#E63946]/30 text-[#E63946] text-sm">{error}</div>}
+      {error && (
+        <div className="p-3 rounded-xl bg-red-50 border border-[#E63946]/30 text-[#E63946] text-sm">
+          {error}
+        </div>
+      )}
 
       <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6 space-y-4">
         {step === 1 && (
@@ -168,7 +213,9 @@ export const CreateEventPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Link ảnh bìa (Cover URL)</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Link ảnh bìa (Cover URL)
+              </label>
               <input
                 type="url"
                 value={coverUrl}
@@ -219,7 +266,9 @@ export const CreateEventPage: React.FC = () => {
             {format !== "online" && (
               <>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Tên địa điểm</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Tên địa điểm
+                  </label>
                   <input
                     type="text"
                     value={venueName}
@@ -229,7 +278,9 @@ export const CreateEventPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Địa chỉ chi tiết</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    Địa chỉ chi tiết
+                  </label>
                   <input
                     type="text"
                     value={venueAddress}
@@ -242,7 +293,9 @@ export const CreateEventPage: React.FC = () => {
 
             {format !== "in_person" && (
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Link họp trực tuyến</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Link họp trực tuyến
+                </label>
                 <input
                   type="url"
                   value={onlineUrl}
@@ -259,7 +312,9 @@ export const CreateEventPage: React.FC = () => {
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Sức chứa tối đa (để trống = không giới hạn)</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Sức chứa tối đa (để trống = không giới hạn)
+                </label>
                 <input
                   type="number"
                   min={1}
@@ -269,7 +324,9 @@ export const CreateEventPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Phạm vi hiển thị</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">
+                  Phạm vi hiển thị
+                </label>
                 <select
                   value={visibility}
                   onChange={(e) => setVisibility(e.target.value as EventVisibility)}
@@ -284,11 +341,19 @@ export const CreateEventPage: React.FC = () => {
 
             <div className="space-y-2 pt-2">
               <label className="flex items-center gap-2 text-sm text-slate-700">
-                <input type="checkbox" checked={requiresApproval} onChange={(e) => setRequiresApproval(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={requiresApproval}
+                  onChange={(e) => setRequiresApproval(e.target.checked)}
+                />
                 Yêu cầu ban tổ chức duyệt đăng ký
               </label>
               <label className="flex items-center gap-2 text-sm text-slate-700">
-                <input type="checkbox" checked={waitlistEnabled} onChange={(e) => setWaitlistEnabled(e.target.checked)} />
+                <input
+                  type="checkbox"
+                  checked={waitlistEnabled}
+                  onChange={(e) => setWaitlistEnabled(e.target.checked)}
+                />
                 Bật danh sách chờ (Waitlist) khi hết chỗ
               </label>
             </div>
@@ -311,7 +376,9 @@ export const CreateEventPage: React.FC = () => {
                     placeholder="Tên diễn giả"
                     value={sp.name}
                     onChange={(e) =>
-                      setSpeakers((prev) => prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x)))
+                      setSpeakers((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x))
+                      )
                     }
                     className="flex-1 h-10 px-3 rounded-xl border border-[#E2E8F0] text-sm"
                   />
@@ -319,7 +386,9 @@ export const CreateEventPage: React.FC = () => {
                     placeholder="Chức danh"
                     value={sp.role_title}
                     onChange={(e) =>
-                      setSpeakers((prev) => prev.map((x, i) => (i === idx ? { ...x, role_title: e.target.value } : x)))
+                      setSpeakers((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, role_title: e.target.value } : x))
+                      )
                     }
                     className="flex-1 h-10 px-3 rounded-xl border border-[#E2E8F0] text-sm"
                   />

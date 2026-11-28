@@ -9,6 +9,7 @@ interface AuthContextValue {
   login: (identifier: string, password: string, rememberMe: boolean) => Promise<void>;
   register: (fullName: string, email: string, password: string, agreeTerms: boolean) => Promise<string>;
   logout: () => Promise<void>;
+  refreshAuth: () => Promise<void>;
   hasRoleInCommunity: (communityId: string, allowedRoles: RoleCode[]) => boolean;
 }
 
@@ -82,7 +83,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ user, memberships, loading, login, register, logout, hasRoleInCommunity }}>
+    <AuthContext.Provider
+      value={{ user, memberships, loading, login, register, logout, refreshAuth: fetchMe, hasRoleInCommunity }}
+    >
       {children}
     </AuthContext.Provider>
   );

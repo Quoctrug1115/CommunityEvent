@@ -72,6 +72,7 @@ async fn main() {
         .allow_headers(Any);
 
     let app = Router::new()
+        //auth
         .route("/api/auth/register", post(handlers::auth::register))
         .route("/api/auth/verify-email", post(handlers::auth::verify_email))
         .route("/api/auth/login", post(handlers::auth::login))
@@ -80,6 +81,10 @@ async fn main() {
         .route("/api/auth/reset-password", post(handlers::auth::reset_password))
         .route("/api/auth/logout", post(handlers::auth::logout))
         .route("/api/auth/me", get(handlers::auth::me))
+        .route("/api/me/change-password", post(handlers::profile_community::change_password))
+        .route("/api/me/profile", get(handlers::profile_community::get_profile).put(handlers::profile_community::update_profile))
+        // community
+        .route("/api/communities/:community_id/settings", get(handlers::profile_community::get_community_settings).put(handlers::profile_community::update_community_settings))
         .route("/api/communities/:community_id/events/check-access", get(demo_create_event_guard))
         .route("/api/communities/:community_id/members", get(handlers::team::list_members))
         .route("/api/communities/:community_id/members/:membership_id/permissions", get(handlers::team::get_member_permissions).put(handlers::team::update_member_permissions))
@@ -87,21 +92,29 @@ async fn main() {
         .route("/api/communities/:community_id/members/:membership_id/status", patch(handlers::team::update_member_status))
         .route("/api/communities/:community_id/invitations", get(handlers::invitation::list_invitations).post(handlers::invitation::create_invitation))
         .route("/api/communities/:community_id/invitations/:invitation_id/revoke", patch(handlers::invitation::revoke_invitation))
+        .route("/api/communities/:community_id/events", post(handlers::event::create_event))
+        .route("/api/communities/:community_id/events/manage", get(handlers::profile_community::list_managed_events))
+        .route("/api/communities/:community_id/audit-logs", get(handlers::admin::list_audit_logs))
+        .route("/api/communities/:community_id/analytics", get(handlers::admin::get_community_analytics))
+        .route("/api/communities", post(handlers::profile_community::create_community))
+        // invirations
         .route("/api/invitations/preview", get(handlers::invitation::preview_invitation))
         .route("/api/invitations/accept", post(handlers::invitation::accept_invitation))
+        // catagory
         .route("/api/categories", get(handlers::event::list_categories))
+        // events
         .route("/api/events", get(handlers::event::explore_events))
         .route("/api/events/:event_id", get(handlers::event::get_event_detail))
         .route("/api/events/:event_id/save", post(handlers::event::toggle_save_event))
         .route("/api/events/:event_id/status", patch(handlers::event::update_event_status))
-        .route("/api/communities/:community_id/events", post(handlers::event::create_event))
         .route("/api/events/:event_id/register", post(handlers::registration::register_event))
-        .route("/api/registrations/:registration_id/cancel", post(handlers::registration::cancel_registration))
         .route("/api/me/events", get(handlers::registration::my_events))
         .route("/api/events/:event_id/checkin/stats", get(handlers::registration::checkin_stats))
         .route("/api/events/:event_id/checkin", post(handlers::registration::scan_checkin))
-        .route("/api/communities/:community_id/audit-logs", get(handlers::admin::list_audit_logs))
-        .route("/api/communities/:community_id/analytics", get(handlers::admin::get_community_analytics))
+        .route("/api/events/:event_id/participants", get(handlers::participant::list_participants))
+        .route("/api/events/:event_id/registrations/:registration_id/decision", post(handlers::participant::decide_registration))
+        // 
+        .route("/api/registrations/:registration_id/cancel", post(handlers::registration::cancel_registration))
         .route("/api/notifications", get(handlers::notification::list_notifications))
         .route("/api/notifications/read-all", patch(handlers::notification::mark_all_as_read))
         .route("/api/notifications/:notification_id/read", patch(handlers::notification::mark_as_read))

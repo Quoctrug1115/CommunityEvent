@@ -17,9 +17,12 @@ import {
   LogOut,
   Menu,
   X,
+  UserCheck,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import type { RoleCode } from "../types/auth";
+import { Plus } from "lucide-react";
+import { CreateCommunityModal } from "../components/CreateCommunityModal";
 
 interface NavItem {
   to: string;
@@ -104,7 +107,14 @@ export const MainLayout: React.FC = () => {
       label: "Cài đặt cộng đồng",
       icon: <Settings className="w-4 h-4" />,
       allowedRoles: ["super_admin", "community_admin"],
-    },];
+    },
+    {
+      to: "/manage/participants",
+      label: "Người tham gia",
+      icon: <UserCheck className="w-4 h-4" />,
+      allowedRoles: ["super_admin", "community_admin", "event_organizer"],
+    },
+  ];
 
   const managementLinks = allManagementLinks.filter((item) => canAccess(item.allowedRoles));
 
@@ -119,6 +129,8 @@ export const MainLayout: React.FC = () => {
         ? "bg-[#2563EB]/10 text-[#2563EB]"
         : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
     }`;
+
+  const [openCreateComm, setOpenCreateComm] = useState(false);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
@@ -155,6 +167,14 @@ export const MainLayout: React.FC = () => {
               ))}
             </select>
           )}
+
+          <button
+            type="button"
+            onClick={() => setOpenCreateComm(true)}
+            className="h-9 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+          >
+            <Plus className="w-3.5 h-3.5" /> Tạo cộng đồng
+          </button>
 
           <div className="flex items-center gap-2.5 pl-2 border-l border-[#E2E8F0]">
             <div className="text-right hidden sm:block">
@@ -215,6 +235,14 @@ export const MainLayout: React.FC = () => {
           <Outlet />
         </main>
       </div>
+      <CreateCommunityModal
+        open={openCreateComm}
+        onClose={() => setOpenCreateComm(false)}
+        onCreated={(newCommId) => {
+          setSelectedCommunityId(newCommId);
+          navigate("/manage/dashboard");
+        }}
+      />
     </div>
   );
 };
