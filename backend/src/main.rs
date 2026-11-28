@@ -113,7 +113,6 @@ async fn main() {
         .route("/api/manage/participants", get(handlers::participant::list_all_managed_participants))
         // events
         .route("/api/events", get(handlers::event::explore_events))
-        .route("/api/events/:event_id", get(handlers::event::get_event_detail))
         .route("/api/events/:event_id/save", post(handlers::event::toggle_save_event))
         .route("/api/events/:event_id/status", patch(handlers::event::update_event_status))
         .route("/api/events/:event_id/register", post(handlers::registration::register_event))
@@ -122,6 +121,7 @@ async fn main() {
         .route("/api/events/:event_id/checkin", post(handlers::registration::scan_checkin))
         .route("/api/events/:event_id/participants", get(handlers::participant::list_participants))
         .route("/api/events/:event_id/registrations/:registration_id/decision", post(handlers::participant::decide_registration))
+        .route("/api/events/:event_id", get(handlers::event::get_event_detail).put(handlers::event::update_event))
         // 
         .route("/api/registrations/:registration_id/cancel", post(handlers::registration::cancel_registration))
         .route("/api/notifications", get(handlers::notification::list_notifications))

@@ -3,6 +3,8 @@ use axum::{
     http::StatusCode,
     Json,
 };
+use chrono::{DateTime, Utc};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 use uuid::Uuid;
@@ -12,6 +14,206 @@ use crate::{
     models::event::*,
     AppState,
 };
+#[derive(Debug, Deserialize)]
+pub struct AgendaItemInput {
+    pub title: String,
+    pub description: Option<String>,
+    pub start_time: DateTime<Utc>,
+    pub end_time: DateTime<Utc>,
+    pub speaker_name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SpeakerInput {
+    pub name: String,
+    pub role_title: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateEventReq {
+    pub category_id: Option<Uuid>,
+    pub title: String,
+    pub short_description: Option<String>,
+    pub full_description: Option<String>,
+    pub cover_image_url: Option<String>,
+    pub format: String, // "in_person" | "online" | "hybrid"
+    pub venue_name: Option<String>,
+    pub venue_address: Option<String>,
+    pub online_meeting_url: Option<String>,
+    pub start_time: DateTime<Utc>,
+    pub end_time: DateTime<Utc>,
+    pub capacity: Option<i32>,
+    pub requires_approval: bool,
+    pub waitlist_enabled: bool,
+    pub visibility: String, // "public" | "community_only" | "private_invite_only"
+    pub agenda_items: Option<Vec<AgendaItemInput>>,
+    pub speakers: Option<Vec<SpeakerInput>>,
+}
+
+pub async fn update_event(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    Path(event_id): Path<Uuid>,
+    Json(req): Json<UpdateEventReq>,
+) -> ApiRes {
+    let allowed = check_permission(&state.db, &auth_user, "event.edit_assigned", None, Some(event_id))
+        .await
+        .unwrap_or(false);
+    if !allowed {
+        return Err(err(
+            StatusCode::FORBIDDEN,
+            "access_denied",
+            "Bạn không có quyền chỉnh sửa sự kiện này",
+        ));
+    }
+
+    if req.title.trim().is_empty() || req.end_time <= req.start_time {
+        return Err(err(
+            StatusCode::BAD_REQUEST,
+            "invalid_input",
+            "Tên sự kiện không được trống và thời gian kết thúc phải sau thời gian bắt đầu",
+        ));
+    }
+
+    let mut tx = state
+        .db
+        .begin()
+        .await
+        .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi kết nối DB"))?;
+
+    let community_id: Uuid = sqlx::query_scalar(
+        r#"
+        UPDATE events
+        SET category_id = $1,
+            title = $2,
+            short_description = $3,
+            full_description = $4,
+            cover_image_url = $5,
+            format = $6::event_format_enum,
+            venue_name = $7,
+            venue_address = $8,
+            online_meeting_url = $9,
+            start_time = $10,
+            end_time = $11,
+            capacity = $12,
+            requires_approval = $13,
+            waitlist_enabled = $14,
+            visibility = $15::event_visibility_enum,
+            updated_at = NOW()
+        WHERE id = $16
+        RETURNING community_id
+        "#,
+    )
+    .bind(req.category_id)
+    .bind(req.title.trim())
+    .bind(&req.short_description)
+    .bind(&req.full_description)
+    .bind(&req.cover_image_url)
+    .bind(&req.format)
+    .bind(&req.venue_name)
+    .bind(&req.venue_address)
+    .bind(&req.online_meeting_url)
+    .bind(req.start_time)
+    .bind(req.end_time)
+    .bind(req.capacity)
+    .bind(req.requires_approval)
+    .bind(req.waitlist_enabled)
+    .bind(&req.visibility)
+    .bind(event_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| {
+        eprintln!("[ERROR update_event] {:?}", e);
+        err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Không thể cập nhật sự kiện")
+    })?
+    .ok_or_else(|| err(StatusCode::NOT_FOUND, "not_found", "Không tìm thấy sự kiện"))?;
+
+    // Đồng bộ Lịch trình (Agenda)
+    if let Some(items) = req.agenda_items {
+        sqlx::query("DELETE FROM event_agenda_items WHERE event_id = $1")
+            .bind(event_id)
+            .execute(&mut *tx)
+            .await
+            .ok();
+
+        for (idx, item) in items.into_iter().enumerate() {
+            if item.title.trim().is_empty() {
+                continue;
+            }
+            sqlx::query(
+                r#"
+                INSERT INTO event_agenda_items (event_id, title, description, start_time, end_time, speaker_name, sort_order)
+                VALUES ($1, $2, $3, $4, $5, $6, $7)
+                "#,
+            )
+            .bind(event_id)
+            .bind(item.title.trim())
+            .bind(&item.description)
+            .bind(item.start_time)
+            .bind(item.end_time)
+            .bind(&item.speaker_name)
+            .bind(idx as i32)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| {
+                eprintln!("[ERROR insert agenda] {:?}", e);
+                err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi lưu lịch trình sự kiện")
+            })?;
+        }
+    }
+
+    // Đồng bộ Diễn giả (Speakers)
+    if let Some(speakers) = req.speakers {
+        sqlx::query("DELETE FROM event_speakers WHERE event_id = $1")
+            .bind(event_id)
+            .execute(&mut *tx)
+            .await
+            .ok();
+
+        for (idx, sp) in speakers.into_iter().enumerate() {
+            if sp.name.trim().is_empty() {
+                continue;
+            }
+            sqlx::query(
+                r#"
+                INSERT INTO event_speakers (event_id, name, role_title, sort_order)
+                VALUES ($1, $2, $3, $4)
+                "#,
+            )
+            .bind(event_id)
+            .bind(sp.name.trim())
+            .bind(&sp.role_title)
+            .bind(idx as i32)
+            .execute(&mut *tx)
+            .await
+            .ok();
+        }
+    }
+
+    // Ghi Audit Log
+    sqlx::query(
+        r#"
+        INSERT INTO audit_logs (
+            community_id, event_id, actor_user_id, action_category, action_type,
+            target_resource_type, target_resource_id, description, result_status
+        )
+        VALUES ($1, $2, $3, 'event'::audit_category_enum, 'event.updated', 'event', $2, $4, 'success'::audit_result_enum)
+        "#,
+    )
+    .bind(community_id)
+    .bind(event_id)
+    .bind(auth_user.id)
+    .bind(format!("Cập nhật thông tin & lịch trình sự kiện '{}'", req.title.trim()))
+    .execute(&mut *tx)
+    .await
+    .ok();
+
+    tx.commit()
+        .await
+        .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi lưu giao dịch"))?;
+
+    Ok((StatusCode::OK, Json(json!({ "message": "Cập nhật sự kiện thành công", "id": event_id }))))
+}
 
 type ApiRes = Result<(StatusCode, Json<Value>), (StatusCode, Json<Value>)>;
 
