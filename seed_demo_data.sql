@@ -194,3 +194,10 @@ BEGIN
         (v_comm_1, v_evt_1, v_vol_id, 'volunteer', 'checkin', 'ticket.checked_in', 'Check-in thành công vé #EVT-DEMO02', 'success'),
         (v_comm_1, NULL, v_me_id, 'community_admin', 'permission', 'member.role_changed', 'Gán vai trò Event Organizer cho Nguyễn Minh Khôi', 'success');
 END $$;
+
+
+SELECT e.id, e.title, e.status, c.name AS community_name
+FROM events e
+JOIN communities c ON c.id = e.community_id;
+
+select* from users;
