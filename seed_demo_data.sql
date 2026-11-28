@@ -201,3 +201,60 @@ FROM events e
 JOIN communities c ON c.id = e.community_id;
 
 select* from users;
+
+
+-- 1. Việt hóa tên và mô tả Vai trò (bảng roles)
+UPDATE roles SET name = 'Quản trị hệ thống', description = 'Toàn quyền quản trị trên toàn bộ nền tảng' WHERE code = 'super_admin';
+UPDATE roles SET name = 'Quản trị cộng đồng', description = 'Quản lý cộng đồng, thành viên, phân quyền và tất cả sự kiện' WHERE code = 'community_admin';
+UPDATE roles SET name = 'Người tổ chức sự kiện', description = 'Tạo, chỉnh sửa, xuất bản và quản lý người tham gia sự kiện' WHERE code = 'event_organizer';
+UPDATE roles SET name = 'Tình nguyện viên', description = 'Hỗ trợ quét mã QR check-in và điểm danh tại sự kiện' WHERE code = 'volunteer';
+UPDATE roles SET name = 'Thành viên', description = 'Khám phá, đăng ký tham gia sự kiện và quản lý vé cá nhân' WHERE code = 'member';
+UPDATE roles SET name = 'Khách', description = 'Xem thông tin các sự kiện công khai' WHERE code = 'guest';
+
+-- 2. Việt hóa tên và mô tả Quyền hạn (bảng permissions)
+-- Nhóm Quản lý sự kiện
+UPDATE permissions SET name = 'Tạo sự kiện', description = 'Tạo mới sự kiện trong phạm vi được cấp quyền' WHERE name = 'Create events';
+UPDATE permissions SET name = 'Chỉnh sửa sự kiện được giao', description = 'Cập nhật thông tin chi tiết của các sự kiện được phân công' WHERE name = 'Edit assigned events';
+UPDATE permissions SET name = 'Quản lý lịch trình & địa điểm', description = 'Cập nhật lịch trình (agenda), các phiên và địa điểm tổ chức' WHERE name = 'Manage schedules and venues';
+UPDATE permissions SET name = 'Hoãn hoặc hủy sự kiện', description = 'Tạm hoãn hoặc hủy các sự kiện đang hoạt động' WHERE name = 'Postpone or cancel events';
+UPDATE permissions SET name = 'Xuất bản sự kiện', description = 'Công khai hoặc ẩn sự kiện khỏi danh sách khám phá' WHERE name = 'Publish events';
+
+-- Nhóm Người tham gia
+UPDATE permissions SET name = 'Gửi thông báo sự kiện', description = 'Gửi cập nhật tới danh sách người đã đăng ký tham gia' WHERE name = 'Send event announcements';
+UPDATE permissions SET name = 'Phê duyệt đăng ký', description = 'Duyệt hoặc từ chối các đơn đăng ký đang chờ xử lý' WHERE name = 'Approve registrations';
+UPDATE permissions SET name = 'Xuất báo cáo được phép', description = 'Xuất danh sách người tham gia ra file CSV' WHERE name = 'Export authorized reports';
+UPDATE permissions SET name = 'Quản lý danh sách chờ', description = 'Đẩy người từ danh sách chờ (Waitlist) lên chính thức' WHERE name = 'Manage waitlists';
+UPDATE permissions SET name = 'Xem danh sách người tham gia', description = 'Xem thông tin và trạng thái đăng ký của người tham dự' WHERE name = 'View participant lists';
+
+-- Nhóm Check-in
+UPDATE permissions SET name = 'Quét mã QR Check-in', description = 'Quét vé điện tử để xác nhận người tham dự đến sự kiện' WHERE name = 'Scan QR tickets';
+UPDATE permissions SET name = 'Check-in thủ công', description = 'Điểm danh người tham dự bằng mã vé hoặc họ tên' WHERE name = 'Manual check-in';
+UPDATE permissions SET name = 'Xem thống kê check-in', description = 'Theo dõi tỷ lệ và tiến độ điểm danh theo thời gian thực' WHERE name = 'View check-in analytics';
+
+-- Nhóm Quản trị cộng đồng & Phân quyền
+UPDATE permissions SET name = 'Quản lý thành viên', description = 'Xem, tạm khóa hoặc xóa thành viên khỏi cộng đồng' WHERE name = 'Manage community members';
+UPDATE permissions SET name = 'Phân quyền & gán vai trò', description = 'Thay đổi vai trò và tùy chỉnh quyền riêng cho từng thành viên' WHERE name = 'Assign roles and permissions';
+UPDATE permissions SET name = 'Quản lý lời mời', description = 'Tạo, gửi và thu hồi lời mời tham gia cộng đồng' WHERE name = 'Manage invitations';
+UPDATE permissions SET name = 'Cài đặt cộng đồng', description = 'Chỉnh sửa thông tin, quy tắc và cấu hình của cộng đồng' WHERE name = 'Manage community settings';
+UPDATE permissions SET name = 'Xem nhật ký hoạt động', description = 'Tra cứu lịch sử thao tác và kiểm toán (Audit Log)' WHERE name = 'View audit logs';
+UPDATE permissions SET name = 'Xem thống kê & báo cáo', description = 'Truy cập bảng phân tích hiệu suất sự kiện và cộng đồng' WHERE name = 'View analytics';
+
+-- Nhóm Check-in
+UPDATE permissions SET name = 'Quét vé QR', description = 'Quét mã QR vé điện tử để check-in người tham dự' WHERE code = 'checkin.scan';
+UPDATE permissions SET name = 'Xác nhận check-in', description = 'Xác nhận người tham dự đã đến sự kiện' WHERE code = 'checkin.confirm';
+UPDATE permissions SET name = 'Tìm kiếm người tham dự', description = 'Tra cứu nhanh thông tin người tham dự tại khu vực check-in' WHERE code = 'checkin.search';
+UPDATE permissions SET name = 'Chỉnh sửa lịch sử điểm danh', description = 'Điều chỉnh hoặc khắc phục sai sót trong bản ghi check-in' WHERE code = 'checkin.correct';
+
+-- Nhóm Cộng đồng & Thành viên
+UPDATE permissions SET name = 'Mời thành viên', description = 'Tạo và gửi lời mời tham gia cộng đồng' WHERE code = 'community.invite';
+UPDATE permissions SET name = 'Phân công tình nguyện viên', description = 'Gán và phân công tình nguyện viên hỗ trợ sự kiện' WHERE code LIKE 'community.assign_voluntee%';
+UPDATE permissions SET name = 'Thay đổi vai trò thành viên', description = 'Cập nhật vai trò và quyền hạn của thành viên trong cộng đồng' WHERE code = 'community.change_role';
+UPDATE permissions SET name = 'Tạm khóa hoặc xóa thành viên', description = 'Đình chỉ hoạt động hoặc xóa thành viên khỏi cộng đồng' WHERE code LIKE 'community.suspend_memb%';
+
+-- Nhóm Thống kê & Báo cáo
+UPDATE permissions SET name = 'Xem thống kê sự kiện', description = 'Xem các chỉ số tổng quan về hiệu suất sự kiện' WHERE code = 'analytics.view_stats';
+UPDATE permissions SET name = 'Xem báo cáo điểm danh', description = 'Theo dõi tỷ lệ tham dự và tiến độ check-in thực tế' WHERE code = 'analytics.view_attendance';
+UPDATE permissions SET name = 'Xem phân tích đăng ký', description = 'Truy cập số liệu phân tích lượt đăng ký sự kiện' WHERE code LIKE 'analytics.view_registration%';
+UPDATE permissions SET name = 'Xuất báo cáo', description = 'Xuất và tải xuống các báo cáo thống kê' WHERE code = 'analytics.export';
+
+SELECT code, name FROM permissions;

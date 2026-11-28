@@ -824,4 +824,4 @@ ON CONFLICT (slug) DO NOTHING;
 
 UPDATE users
 SET status = 'active', email_verified_at = NOW()
-WHERE email = 'lqtrung11152005@gmail.com';
+WHERE email = 'lqtrung55512000@gmail.com';
