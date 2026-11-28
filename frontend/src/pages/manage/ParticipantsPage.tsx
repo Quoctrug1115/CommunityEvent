@@ -11,6 +11,10 @@ interface ManagedEventOption {
 interface ParticipantItem {
   registration_id: string;
   registration_reference: string;
+  event_id: string;
+  event_title: string;
+  community_id: string;
+  community_name: string;
   attendee_full_name: string;
   attendee_email: string;
   attendee_phone?: string | null;
@@ -33,7 +37,9 @@ const STATUS_TABS = [
 
 export const ParticipantsPage: React.FC = () => {
   const { memberships } = useAuth();
-  const [communityId, setCommunityId] = useState(memberships[0]?.community_id || "");
+
+  // Mặc định rỗng = hiển thị tất cả
+  const [communityId, setCommunityId] = useState("");
   const [events, setEvents] = useState<ManagedEventOption[]>([]);
   const [eventId, setEventId] = useState("");
 
@@ -42,30 +48,29 @@ export const ParticipantsPage: React.FC = () => {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // Khi chọn 1 cộng đồng cụ thể thì tải danh sách sự kiện của cộng đồng đó
   useEffect(() => {
-    if (!communityId && memberships.length > 0) {
-      setCommunityId(memberships[0].community_id);
+    setEventId("");
+    if (!communityId) {
+      setEvents([]);
+      return;
     }
-  }, [memberships, communityId]);
-
-  useEffect(() => {
-    if (!communityId) return;
-    api.get(`/communities/${communityId}/events/manage`).then((res) => {
-      const list = res.data.events || [];
-      setEvents(list);
-      setEventId(list[0]?.id || "");
-    });
+    api
+      .get(`/communities/${communityId}/events/manage`)
+      .then((res) => setEvents(res.data.events || []))
+      .catch(() => setEvents([]));
   }, [communityId]);
 
   const fetchParticipants = async () => {
-    if (!eventId) {
-      setParticipants([]);
-      return;
-    }
     setLoading(true);
     try {
-      const { data } = await api.get(`/events/${eventId}/participants`, {
-        params: { status: statusFilter || undefined, search: search || undefined },
+      const { data } = await api.get("/manage/participants", {
+        params: {
+          community_id: communityId || undefined,
+          event_id: eventId || undefined,
+          status: statusFilter || undefined,
+          search: search.trim() || undefined,
+        },
       });
       setParticipants(data.participants || []);
     } finally {
@@ -75,9 +80,13 @@ export const ParticipantsPage: React.FC = () => {
 
   useEffect(() => {
     fetchParticipants();
-  }, [eventId, statusFilter]);
+  }, [communityId, eventId, statusFilter]);
 
-  const handleDecision = async (regId: string, action: "approve" | "reject" | "promote_waitlist") => {
+  const handleDecision = async (
+    targetEventId: string,
+    regId: string,
+    action: "approve" | "reject" | "promote_waitlist"
+  ) => {
     let reason: string | undefined;
     if (action === "reject") {
       const input = window.prompt("Nhập lý do từ chối (tùy chọn):");
@@ -86,7 +95,7 @@ export const ParticipantsPage: React.FC = () => {
     }
 
     try {
-      const { data } = await api.post(`/events/${eventId}/registrations/${regId}/decision`, {
+      const { data } = await api.post(`/events/${targetEventId}/registrations/${regId}/decision`, {
         action,
         reason,
       });
@@ -98,18 +107,18 @@ export const ParticipantsPage: React.FC = () => {
   };
 
   const exportCsv = () => {
-    const header = "Ma dang ky,Ho ten,Email,Trang thai,Ma ve,Check-in\n";
+    const header = "Cong dong,Su kien,Ma dang ky,Ho ten,Email,Trang thai,Ma ve,Check-in\n";
     const rows = participants
       .map(
         (p) =>
-          `${p.registration_reference},"${p.attendee_full_name}",${p.attendee_email},${p.status},${p.ticket_reference || ""},${p.checked_in_at ? "Da check-in" : "Chua"}`
+          `"${p.community_name}","${p.event_title}",${p.registration_reference},"${p.attendee_full_name}",${p.attendee_email},${p.status},${p.ticket_reference || ""},${p.checked_in_at ? "Da check-in" : "Chua"}`
       )
       .join("\n");
     const blob = new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `participants-${eventId.slice(0, 8)}.csv`;
+    a.download = `participants-${eventId ? eventId.slice(0, 8) : "all"}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -119,34 +128,39 @@ export const ParticipantsPage: React.FC = () => {
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Quản lý Người tham gia</h1>
-          <p className="text-sm text-[#64748B] mt-1">Phê duyệt đăng ký, quản lý danh sách chờ và theo dõi trạng thái vé QR.</p>
+          <p className="text-sm text-[#64748B] mt-1">
+            Phê duyệt đăng ký, quản lý danh sách chờ và theo dõi trạng thái vé QR.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {memberships.length > 0 && (
-            <select
-              value={communityId}
-              onChange={(e) => setCommunityId(e.target.value)}
-              className="h-10 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm"
-            >
-              {memberships.map((m) => (
-                <option key={m.community_id} value={m.community_id}>{m.community_name}</option>
-              ))}
-            </select>
-          )}
+          <select
+            value={communityId}
+            onChange={(e) => setCommunityId(e.target.value)}
+            className="h-10 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm"
+          >
+            <option value="">Tất cả cộng đồng</option>
+            {memberships.map((m) => (
+              <option key={m.community_id} value={m.community_id}>
+                {m.community_name}
+              </option>
+            ))}
+          </select>
 
           <select
             value={eventId}
             onChange={(e) => setEventId(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm font-medium max-w-xs"
+            disabled={!communityId}
+            className="h-10 px-3 rounded-xl border border-[#E2E8F0] bg-white text-sm font-medium max-w-xs disabled:opacity-60"
           >
-            {events.length === 0 ? (
-              <option value="">Chưa có sự kiện</option>
-            ) : (
-              events.map((ev) => (
-                <option key={ev.id} value={ev.id}>{ev.title}</option>
-              ))
-            )}
+            <option value="">
+              {communityId ? "Tất cả sự kiện trong cộng đồng" : "Tất cả sự kiện"}
+            </option>
+            {events.map((ev) => (
+              <option key={ev.id} value={ev.id}>
+                {ev.title}
+              </option>
+            ))}
           </select>
 
           <button
@@ -173,7 +187,7 @@ export const ParticipantsPage: React.FC = () => {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo họ tên, email, mã đăng ký hoặc mã vé..."
+            placeholder="Tìm theo họ tên, email, tên sự kiện, mã đăng ký hoặc mã vé..."
             className="w-full h-10 pl-9 pr-3 rounded-xl border border-[#E2E8F0] text-sm"
           />
         </form>
@@ -202,6 +216,7 @@ export const ParticipantsPage: React.FC = () => {
             <thead>
               <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-semibold uppercase text-[#64748B]">
                 <th className="py-3.5 px-4">Người tham gia</th>
+                <th className="py-3.5 px-4">Sự kiện / Cộng đồng</th>
                 <th className="py-3.5 px-4">Mã đăng ký / Vé</th>
                 <th className="py-3.5 px-4">Trạng thái</th>
                 <th className="py-3.5 px-4 text-right">Thao tác</th>
@@ -209,9 +224,17 @@ export const ParticipantsPage: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-[#E2E8F0] text-sm">
               {loading ? (
-                <tr><td colSpan={4} className="py-10 text-center text-[#64748B]">Đang tải danh sách...</td></tr>
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-[#64748B]">
+                    Đang tải danh sách...
+                  </td>
+                </tr>
               ) : participants.length === 0 ? (
-                <tr><td colSpan={4} className="py-10 text-center text-[#64748B]">Không có người tham gia nào.</td></tr>
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-[#64748B]">
+                    Không có người tham gia nào.
+                  </td>
+                </tr>
               ) : (
                 participants.map((p) => (
                   <tr key={p.registration_id} className="hover:bg-slate-50/70">
@@ -219,9 +242,15 @@ export const ParticipantsPage: React.FC = () => {
                       <div className="font-semibold text-slate-900">{p.attendee_full_name}</div>
                       <div className="text-xs text-[#64748B]">{p.attendee_email}</div>
                     </td>
+                    <td className="py-3.5 px-4">
+                      <div className="font-medium text-slate-800">{p.event_title}</div>
+                      <div className="text-xs text-[#64748B]">{p.community_name}</div>
+                    </td>
                     <td className="py-3.5 px-4 font-mono text-xs">
                       <div className="text-slate-700">{p.registration_reference}</div>
-                      {p.ticket_reference && <div className="text-[#2563EB] font-semibold">{p.ticket_reference}</div>}
+                      {p.ticket_reference && (
+                        <div className="text-[#2563EB] font-semibold">{p.ticket_reference}</div>
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
                       <span
@@ -239,20 +268,26 @@ export const ParticipantsPage: React.FC = () => {
                           ? "Đã check-in"
                           : p.status === "waitlisted" && p.waitlist_position
                           ? `Waitlist #${p.waitlist_position}`
-                          : p.status}
+                          : p.status === "confirmed"
+                          ? "Đã xác nhận"
+                          : p.status === "pending_approval"
+                          ? "Chờ duyệt"
+                          : p.status === "rejected"
+                          ? "Đã từ chối"
+                          : "Đã hủy"}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right space-x-2">
                       {p.status === "pending_approval" && (
                         <>
                           <button
-                            onClick={() => handleDecision(p.registration_id, "approve")}
+                            onClick={() => handleDecision(p.event_id, p.registration_id, "approve")}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#10B981] hover:bg-emerald-600 text-white text-xs font-medium"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" /> Duyệt
                           </button>
                           <button
-                            onClick={() => handleDecision(p.registration_id, "reject")}
+                            onClick={() => handleDecision(p.event_id, p.registration_id, "reject")}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-red-200 text-[#E63946] hover:bg-red-50 text-xs font-medium"
                           >
                             <XCircle className="w-3.5 h-3.5" /> Từ chối
@@ -261,7 +296,9 @@ export const ParticipantsPage: React.FC = () => {
                       )}
                       {p.status === "waitlisted" && (
                         <button
-                          onClick={() => handleDecision(p.registration_id, "promote_waitlist")}
+                          onClick={() =>
+                            handleDecision(p.event_id, p.registration_id, "promote_waitlist")
+                          }
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium"
                         >
                           <ArrowUpCircle className="w-3.5 h-3.5" /> Đẩy lên chính thức

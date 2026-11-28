@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use tower_http::cors::{Any, CorsLayer};
 use uuid::Uuid;
-
+use std::sync::Arc;
 use crate::middleware::rbac::{check_permission, AuthUser};
 
 #[derive(Clone)]
@@ -23,7 +23,7 @@ pub struct AppState {
     pub access_token_minutes: i64,
     pub refresh_token_days: i64,
     pub app_url: String,
-    pub mailer: Mailer,
+    pub mailer: Option<Arc<Mailer>>,
 }
 
 // Ví dụ route có kiểm tra RBAC theo phạm vi Cộng đồng (event.create)
@@ -57,13 +57,21 @@ async fn main() {
         .await
         .expect("Không thể kết nối PostgreSQL");
 
+    let mailer = match Mailer::from_env() {
+        Ok(m) => Some(Arc::new(m)),
+        Err(e) => {
+            eprintln!("[WARN] Mailer chưa được cấu hình: {e}");
+            None
+        }
+    };
+
     let state = AppState {
         db: pool,
         jwt_secret: std::env::var("JWT_SECRET").expect("Thiếu JWT_SECRET"),
         access_token_minutes: std::env::var("ACCESS_TOKEN_MINUTES").unwrap_or("15".into()).parse().unwrap_or(15),
         refresh_token_days: std::env::var("REFRESH_TOKEN_DAYS").unwrap_or("30".into()).parse().unwrap_or(30),
         app_url: std::env::var("APP_URL").unwrap_or("http://localhost:5173".into()),
-        mailer: Mailer::from_env(),
+        mailer,
     };
 
     let cors = CorsLayer::new()
@@ -102,6 +110,7 @@ async fn main() {
         .route("/api/invitations/accept", post(handlers::invitation::accept_invitation))
         // catagory
         .route("/api/categories", get(handlers::event::list_categories))
+        .route("/api/manage/participants", get(handlers::participant::list_all_managed_participants))
         // events
         .route("/api/events", get(handlers::event::explore_events))
         .route("/api/events/:event_id", get(handlers::event::get_event_detail))
