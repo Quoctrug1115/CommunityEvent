@@ -19,6 +19,8 @@ export interface AnalyticsSummary {
   confirmed_registrations: number;
   total_checkins: number;
   overall_attendance_rate_pct: number;
+  average_rating?: number;
+  total_feedbacks?: number;
 }
 
 export interface EventPerformanceItem {
@@ -34,6 +36,8 @@ export interface EventPerformanceItem {
   checked_in_count: number;
   attendance_rate_pct: number;
   capacity_utilization_pct?: number | null;
+  average_rating?: number;
+  feedback_count?: number;
 }
 
 export interface CategoryDistributionItem {

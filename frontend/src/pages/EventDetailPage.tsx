@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { Calendar, MapPin, Users, Bookmark, Share2, ArrowLeft, Clock, Globe } from "lucide-react";
 import { api } from "../api/axiosClient";
 import type { EventAgendaItem, EventSpeaker } from "../types/event";
+import { EventFeedbackSection } from "../components/EventFeedbackSection";
 
 export const EventDetailPage: React.FC = () => {
   const { eventId } = useParams<{ eventId: string }>();
@@ -110,6 +111,7 @@ export const EventDetailPage: React.FC = () => {
           {agenda.length > 0 && (
             <div className="bg-white border border-[#E2E8F0] rounded-2xl p-6">
               <h2 className="text-lg font-bold text-slate-900 mb-4">Lịch trình (Agenda)</h2>
+              <EventFeedbackSection eventId={event.id} endTime={event.end_time} />
               <div className="space-y-4">
                 {agenda.map((item) => (
                   <div key={item.id} className="flex gap-4 p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">

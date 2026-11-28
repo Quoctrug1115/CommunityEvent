@@ -8,3 +8,4 @@ pub mod notification;
 pub mod participant;
 pub mod profile_community;
 pub mod announcement;
+pub mod feedback;

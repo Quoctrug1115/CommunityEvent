@@ -9,3 +9,4 @@ pub mod profile_community;
 pub mod participant;
 pub mod upload;
 pub mod announcement;
+pub mod feedback;

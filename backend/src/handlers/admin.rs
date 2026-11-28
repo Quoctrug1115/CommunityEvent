@@ -9,7 +9,10 @@ use uuid::Uuid;
 
 use crate::{
     middleware::rbac::{check_permission, AuthUser},
-    models::admin::*,
+    models::admin::{
+        AnalyticsSummary, AuditLogItem, AuditLogQuery, CategoryDistributionItem,
+        EventPerformanceItem,
+    },
     AppState,
 };
 
@@ -19,70 +22,107 @@ fn err(status: StatusCode, code: &str, msg: &str) -> (StatusCode, Json<Value>) {
     (status, Json(json!({ "error": code, "message": msg })))
 }
 
-// 1. DANH SÁCH NHẬT KÝ HOẠT ĐỘNG / AUDIT LOGS (Module 11)
+// 1. DANH SÁCH NHẬT KÝ HOẠT ĐỘNG (AUDIT LOGS)
 pub async fn list_audit_logs(
     State(state): State<AppState>,
     auth_user: AuthUser,
     Path(community_id): Path<Uuid>,
     Query(q): Query<AuditLogQuery>,
 ) -> ApiRes {
-    let allowed = check_permission(&state.db, &auth_user, "analytics.view_stats", Some(community_id), None)
+    let allowed = check_permission(
+        &state.db,
+        &auth_user,
+        "analytics.view_stats",
+        Some(community_id),
+        None,
+    )
+    .await
+    .unwrap_or(false)
+        || check_permission(
+            &state.db,
+            &auth_user,
+            "community.change_role",
+            Some(community_id),
+            None,
+        )
         .await
         .unwrap_or(false);
+
     if !allowed {
-        return Err(err(StatusCode::FORBIDDEN, "access_denied", "Bạn không có quyền xem nhật ký hoạt động của cộng đồng này"));
+        return Err(err(
+            StatusCode::FORBIDDEN,
+            "access_denied",
+            "Bạn không có quyền xem nhật ký hoạt động của cộng đồng này",
+        ));
     }
 
-    let search_pattern = q.search.as_deref().map(|s| format!("%{}%", s.trim())).unwrap_or_else(|| "%".into());
-    let limit = q.limit.unwrap_or(50).clamp(1, 200);
+    let limit = q.limit.unwrap_or(100).clamp(1, 500);
+    let search_pattern = q
+        .search
+        .as_deref()
+        .map(|s| format!("%{}%", s.trim()))
+        .unwrap_or_else(|| "%".to_string());
 
     let rows = sqlx::query(
         r#"
         SELECT
-            al.id,
-            COALESCE(u.full_name, 'Hệ thống (System)') AS actor_name,
-            al.actor_role_snapshot,
-            al.action_category::text AS action_category,
-            al.action_type,
-            al.description,
-            al.result_status::text AS result_status,
-            e.title AS event_title,
-            al.previous_values,
-            al.new_values,
-            al.created_at
-        FROM audit_logs al
-        LEFT JOIN users u ON u.id = al.actor_user_id
-        LEFT JOIN events e ON e.id = al.event_id
-        WHERE al.community_id = $1
-          AND (al.description ILIKE $2 OR al.action_type ILIKE $2 OR COALESCE(u.full_name, '') ILIKE $2)
-          AND ($3::text IS NULL OR al.action_category::text = $3)
-          AND ($4::text IS NULL OR al.result_status::text = $4)
-        ORDER BY al.created_at DESC
-        LIMIT $5
+            a.id,
+            a.community_id,
+            a.event_id,
+            a.actor_user_id,
+            u.full_name AS actor_name,
+            u.email::text AS actor_email,
+            a.action_category::text AS action_category,
+            a.action_type,
+            a.target_resource_type,
+            a.target_resource_id,
+            a.description,
+            a.result_status::text AS result_status,
+            a.created_at
+        FROM audit_logs a
+        LEFT JOIN users u ON u.id = a.actor_user_id
+        WHERE a.community_id = $1
+          AND ($2::text IS NULL OR a.action_category::text = $2)
+          AND (
+              a.description ILIKE $3
+              OR a.action_type ILIKE $3
+              OR COALESCE(u.full_name, '') ILIKE $3
+              OR COALESCE(u.email::text, '') ILIKE $3
+          )
+        ORDER BY a.created_at DESC
+        LIMIT $4
         "#,
     )
     .bind(community_id)
-    .bind(&search_pattern)
     .bind(q.category.filter(|s| !s.is_empty()))
-    .bind(q.result_status.filter(|s| !s.is_empty()))
+    .bind(&search_pattern)
     .bind(limit)
     .fetch_all(&state.db)
     .await
-    .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi tải nhật ký hoạt động"))?;
+    .map_err(|e| {
+        eprintln!("[ERROR list_audit_logs] {:?}", e);
+        err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "db_error",
+            "Lỗi tải nhật ký hoạt động",
+        )
+    })?;
 
     let logs: Vec<AuditLogItem> = rows
         .into_iter()
         .map(|r| AuditLogItem {
             id: r.get("id"),
+            community_id: r.get("community_id"),
+            event_id: r.get("event_id"),
+            actor_user_id: r.get("actor_user_id"),
             actor_name: r.get("actor_name"),
-            actor_role_snapshot: r.get("actor_role_snapshot"),
+            actor_email: r.get("actor_email"),
             action_category: r.get("action_category"),
             action_type: r.get("action_type"),
+            target_resource_type: r.get("target_resource_type"),
+            target_resource_id: r.get("target_resource_id"),
             description: r.get("description"),
             result_status: r.get("result_status"),
-            event_title: r.get("event_title"),
-            previous_values: r.get("previous_values"),
-            new_values: r.get("new_values"),
             created_at: r.get("created_at"),
         })
         .collect();
@@ -90,114 +130,194 @@ pub async fn list_audit_logs(
     Ok((StatusCode::OK, Json(json!({ "logs": logs }))))
 }
 
-// 2. THỐNG KÊ & BÁO CÁO HIỆU SUẤT CỘNG ĐỒNG (Module 13)
+// 2. THỐNG KÊ & BÁO CÁO CỘNG ĐỒNG (KÈM ĐIỂM HÀI LÒNG ĐÁNH GIÁ)
 pub async fn get_community_analytics(
     State(state): State<AppState>,
     auth_user: AuthUser,
     Path(community_id): Path<Uuid>,
 ) -> ApiRes {
-    let allowed = check_permission(&state.db, &auth_user, "analytics.view_stats", Some(community_id), None)
-        .await
-        .unwrap_or(false);
+    let allowed = check_permission(
+        &state.db,
+        &auth_user,
+        "analytics.view_stats",
+        Some(community_id),
+        None,
+    )
+    .await
+    .unwrap_or(false);
+
     if !allowed {
-        return Err(err(StatusCode::FORBIDDEN, "access_denied", "Bạn không có quyền xem thống kê cộng đồng này"));
+        return Err(err(
+            StatusCode::FORBIDDEN,
+            "access_denied",
+            "Bạn không có quyền xem thống kê của cộng đồng này",
+        ));
     }
 
-    // 2.1. Tổng quan cộng đồng từ View v_community_analytics_summary
+    // Tổng quan sự kiện, đăng ký, check-in
     let summary_row = sqlx::query(
         r#"
         SELECT
-            total_events,
-            published_events,
-            total_registrations::BIGINT AS total_registrations,
-            confirmed_registrations::BIGINT AS confirmed_registrations,
-            total_checkins::BIGINT AS total_checkins,
-            overall_attendance_rate_pct::FLOAT8 AS overall_attendance_rate_pct
-        FROM v_community_analytics_summary
-        WHERE community_id = $1
+            (SELECT COUNT(*)::bigint FROM events WHERE community_id = $1) AS total_events,
+            (SELECT COUNT(*)::bigint FROM events WHERE community_id = $1 AND status = 'published'::event_status_enum) AS published_events,
+            (SELECT COUNT(*)::bigint
+             FROM event_registrations r
+             JOIN events e ON e.id = r.event_id
+             WHERE e.community_id = $1) AS total_registrations,
+            (SELECT COUNT(*)::bigint
+             FROM event_registrations r
+             JOIN events e ON e.id = r.event_id
+             WHERE e.community_id = $1 AND r.status = 'confirmed'::registration_status_enum) AS confirmed_registrations,
+            (SELECT COUNT(*)::bigint
+             FROM tickets t
+             JOIN event_registrations r ON r.id = t.registration_id
+             JOIN events e ON e.id = r.event_id
+             WHERE e.community_id = $1 AND t.status = 'checked_in'::ticket_status_enum) AS total_checkins,
+            (SELECT COUNT(*)::bigint
+             FROM event_feedbacks f
+             JOIN events e ON e.id = f.event_id
+             WHERE e.community_id = $1) AS total_feedbacks,
+            (SELECT COALESCE(ROUND(AVG(f.rating)::numeric, 2)::float8, 0.0)
+             FROM event_feedbacks f
+             JOIN events e ON e.id = f.event_id
+             WHERE e.community_id = $1) AS average_rating
         "#,
     )
     .bind(community_id)
-    .fetch_optional(&state.db)
+    .fetch_one(&state.db)
     .await
-    .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi tải tổng quan thống kê"))?;
+    .map_err(|e| {
+        eprintln!("[ERROR get_community_analytics summary] {:?}", e);
+        err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "db_error",
+            "Lỗi tổng hợp chỉ số cộng đồng",
+        )
+    })?;
 
-    let summary = match summary_row {
-        Some(r) => json!({
-            "total_events": r.get::<i64, _>("total_events"),
-            "published_events": r.get::<i64, _>("published_events"),
-            "total_registrations": r.get::<i64, _>("total_registrations"),
-            "confirmed_registrations": r.get::<i64, _>("confirmed_registrations"),
-            "total_checkins": r.get::<i64, _>("total_checkins"),
-            "overall_attendance_rate_pct": r.get::<f64, _>("overall_attendance_rate_pct"),
-        }),
-        None => json!({
-            "total_events": 0, "published_events": 0, "total_registrations": 0,
-            "confirmed_registrations": 0, "total_checkins": 0, "overall_attendance_rate_pct": 0.0
-        }),
+    let confirmed_regs: i64 = summary_row.get("confirmed_registrations");
+    let total_checkins: i64 = summary_row.get("total_checkins");
+    let overall_rate = if confirmed_regs > 0 {
+        ((total_checkins as f64 / confirmed_regs as f64) * 10000.0).round() / 100.0
+    } else {
+        0.0
     };
 
-    // 2.2. Hiệu suất từng sự kiện từ View v_event_performance_summary
-    let perf_rows = sqlx::query(
-        r#"
-        SELECT
-            event_id, title, status::text AS status, start_time, capacity,
-            total_registrations, confirmed_registrations, pending_approvals,
-            waitlist_count, checked_in_count,
-            attendance_rate_pct::FLOAT8 AS attendance_rate_pct,
-            capacity_utilization_pct::FLOAT8 AS capacity_utilization_pct
-        FROM v_event_performance_summary
-        WHERE community_id = $1
-        ORDER BY start_time DESC
-        LIMIT 30
-        "#,
-    )
-    .bind(community_id)
-    .fetch_all(&state.db)
-    .await
-    .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi tải báo cáo sự kiện"))?;
+    let summary = AnalyticsSummary {
+        total_events: summary_row.get("total_events"),
+        published_events: summary_row.get("published_events"),
+        total_registrations: summary_row.get("total_registrations"),
+        confirmed_registrations: confirmed_regs,
+        total_checkins,
+        overall_attendance_rate_pct: overall_rate,
+        average_rating: summary_row.get("average_rating"),
+        total_feedbacks: summary_row.get("total_feedbacks"),
+    };
 
-    let events: Vec<EventPerformanceItem> = perf_rows
-        .into_iter()
-        .map(|r| EventPerformanceItem {
-            event_id: r.get("event_id"),
-            title: r.get("title"),
-            status: r.get("status"),
-            start_time: r.get("start_time"),
-            capacity: r.get("capacity"),
-            total_registrations: r.get("total_registrations"),
-            confirmed_registrations: r.get("confirmed_registrations"),
-            pending_approvals: r.get("pending_approvals"),
-            waitlist_count: r.get("waitlist_count"),
-            checked_in_count: r.get("checked_in_count"),
-            attendance_rate_pct: r.get("attendance_rate_pct"),
-            capacity_utilization_pct: r.get("capacity_utilization_pct"),
-        })
-        .collect();
-
-    // 2.3. Phân bổ sự kiện theo danh mục
+    // Phân bổ sự kiện theo danh mục
     let cat_rows = sqlx::query(
         r#"
-        SELECT COALESCE(c.name, 'Khác') AS category_name, COUNT(e.id) AS event_count
+        SELECT
+            COALESCE(c.name, 'Chưa phân loại') AS category_name,
+            COUNT(e.id)::bigint AS event_count
         FROM events e
         LEFT JOIN event_categories c ON c.id = e.category_id
         WHERE e.community_id = $1
         GROUP BY c.name
-        ORDER BY event_count DESC
+        ORDER BY event_count DESC, category_name ASC
         "#,
     )
     .bind(community_id)
     .fetch_all(&state.db)
     .await
-    .unwrap_or_default();
+    .map_err(|e| {
+        eprintln!("[ERROR get_community_analytics categories] {:?}", e);
+        err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "db_error",
+            "Lỗi tải phân bổ danh mục",
+        )
+    })?;
 
-    let category_distribution: Vec<Value> = cat_rows
+    let category_distribution: Vec<CategoryDistributionItem> = cat_rows
+        .into_iter()
+        .map(|r| CategoryDistributionItem {
+            category_name: r.get("category_name"),
+            event_count: r.get("event_count"),
+        })
+        .collect();
+
+    // Hiệu suất từng sự kiện (kèm số lượng & điểm đánh giá trung bình)
+    let event_rows = sqlx::query(
+        r#"
+        SELECT
+            e.id AS event_id,
+            e.title,
+            e.status::text AS status,
+            e.start_time,
+            e.capacity,
+            (SELECT COUNT(*)::bigint
+             FROM event_registrations r
+             WHERE r.event_id = e.id AND r.status = 'confirmed'::registration_status_enum) AS confirmed_registrations,
+            (SELECT COUNT(*)::bigint
+             FROM tickets t
+             JOIN event_registrations r ON r.id = t.registration_id
+             WHERE r.event_id = e.id AND t.status = 'checked_in'::ticket_status_enum) AS checked_in_count,
+            (SELECT COUNT(*)::bigint
+             FROM event_registrations r
+             WHERE r.event_id = e.id AND r.status = 'pending_approval'::registration_status_enum) AS pending_approvals,
+            (SELECT COUNT(*)::bigint
+             FROM event_registrations r
+             WHERE r.event_id = e.id AND r.status = 'waitlisted'::registration_status_enum) AS waitlist_count,
+            (SELECT COUNT(*)::bigint
+             FROM event_feedbacks f
+             WHERE f.event_id = e.id) AS feedback_count,
+            (SELECT COALESCE(ROUND(AVG(f.rating)::numeric, 2)::float8, 0.0)
+             FROM event_feedbacks f
+             WHERE f.event_id = e.id) AS average_rating
+        FROM events e
+        WHERE e.community_id = $1
+        ORDER BY e.start_time DESC
+        LIMIT 100
+        "#,
+    )
+    .bind(community_id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|e| {
+        eprintln!("[ERROR get_community_analytics events] {:?}", e);
+        err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "db_error",
+            "Lỗi tải hiệu suất sự kiện",
+        )
+    })?;
+
+    let events: Vec<EventPerformanceItem> = event_rows
         .into_iter()
         .map(|r| {
-            json!({
-                "category_name": r.get::<String, _>("category_name"),
-                "event_count": r.get::<i64, _>("event_count"),
-            })
+            let confirmed: i64 = r.get("confirmed_registrations");
+            let checked_in: i64 = r.get("checked_in_count");
+            let rate = if confirmed > 0 {
+                ((checked_in as f64 / confirmed as f64) * 10000.0).round() / 100.0
+            } else {
+                0.0
+            };
+
+            EventPerformanceItem {
+                event_id: r.get("event_id"),
+                title: r.get("title"),
+                status: r.get("status"),
+                start_time: r.get("start_time"),
+                capacity: r.get("capacity"),
+                confirmed_registrations: confirmed,
+                checked_in_count: checked_in,
+                attendance_rate_pct: rate,
+                pending_approvals: r.get("pending_approvals"),
+                waitlist_count: r.get("waitlist_count"),
+                average_rating: r.get("average_rating"),
+                feedback_count: r.get("feedback_count"),
+            }
         })
         .collect();
 
@@ -205,8 +325,8 @@ pub async fn get_community_analytics(
         StatusCode::OK,
         Json(json!({
             "summary": summary,
-            "events": events,
-            "category_distribution": category_distribution
+            "category_distribution": category_distribution,
+            "events": events
         })),
     ))
 }
