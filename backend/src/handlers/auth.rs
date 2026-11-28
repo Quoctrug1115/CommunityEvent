@@ -76,16 +76,22 @@ pub async fn register(State(state): State<AppState>, Json(req): Json<RegisterReq
 
     tx.commit().await.map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "db_error", "Lỗi lưu dữ liệu"))?;
 
-    let verify_url = format!("{}/verify-email?token={}", state.app_url, raw_token);
-    let mailer = state.mailer.clone();
+    // let verify_url = format!("{}/verify-email?token={}", state.app_url, raw_token);
+    // let mailer = state.mailer.clone();
     let to_email = req.email.trim().to_string();
-    let full_name = req.full_name.trim().to_string();
+    // let full_name = req.full_name.trim().to_string();
 
-    tokio::spawn(async move {
-        if let Err(e) = mailer.send_verification_email(&to_email, &full_name, &verify_url).await {
-            eprintln!("[SMTP ERROR - VERIFY] Không thể gửi mail tới {}: {}", to_email, e);
-        }
-    });
+    if let Some(mailer) = state.mailer.clone() {
+        println!("[SMTP] Bắt đầu gửi mail xác thực tới {}...", to_email);
+        tokio::spawn(async move {
+            match mailer.send_verification_email(&to_email, &raw_token).await {
+                Ok(_) => println!("[SMTP OK] Đã gửi mail xác thực tới {}", to_email),
+                Err(e) => eprintln!("[SMTP ERROR - VERIFY] Không thể gửi mail tới {}: {}", to_email, e),
+            }
+        });
+    } else {
+        eprintln!("[SMTP SKIPPED] state.mailer đang là None, không gửi mail tới {}", to_email);
+    }
 
     Ok((
         StatusCode::CREATED,
@@ -275,15 +281,17 @@ pub async fn forgot_password(State(state): State<AppState>, Json(req): Json<Forg
         .await
         .ok();
 
-        let reset_url = format!("{}/reset-password?token={}", state.app_url, raw_token);
-        let mailer = state.mailer.clone();
+        // let reset_url = format!("{}/reset-password?token={}", state.app_url, raw_token);
+        // let mailer = state.mailer.clone();
         let to_email = req.email.trim().to_string();
 
-        tokio::spawn(async move {
-            if let Err(e) = mailer.send_password_reset_email(&to_email, &reset_url).await {
-                eprintln!("[SMTP ERROR - RESET] Không thể gửi mail tới {}: {}", to_email, e);
-            }
-        });
+       if let Some(mailer) = state.mailer.clone() {
+            tokio::spawn(async move {
+                if let Err(e) = mailer.send_password_reset_email(&to_email, &raw_token).await {
+                    eprintln!("[SMTP ERROR - RESET] Không thể gửi mail tới {}: {}", to_email, e);
+                }
+            });
+        }
     }
 
     Ok((
